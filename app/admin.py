@@ -10,7 +10,7 @@ from fastapi.responses import FileResponse,StreamingResponse
 from pydantic import BaseModel,Field,EmailStr
 from sqlalchemy import select,delete,func
 from sqlalchemy.orm import Session
-from .core import DB,ROOT,PUB,SECRET,CAPABILITIES,DEFAULT_ROLES,ph,totp_valid,totp_secret,totp_uri,request_session,require,permitted,hid,new_id,utc,unexpired,enqueue,email_send,audit,aware,COOKIE_SECURE,role_choices,role_permissions
+from .core import DB,ROOT,PUB,SECRET,CAPABILITIES,DEFAULT_ROLES,ph,totp_valid,totp_secret,totp_uri,request_session,require_csrf,require,permitted,hid,new_id,utc,unexpired,enqueue,email_send,audit,aware,COOKIE_SECURE,role_choices,role_permissions
 from .models import User,Role,PermissionOverride,SessionToken,Event,TicketCategory,Registration,Invitation,AttendanceSync,Certificate,CertificateTemplate,Audit,Notification,LoginAttempt,RoleDefinition,EventPeopleMigration,EventPerson
 from .richtext import clean_story
 from .public import as_public_event,lock_event,event_full,event_or_404,qr_token,ticket_from_token,response_reg,categories,count_seats
@@ -77,6 +77,60 @@ class FinanceChange(BaseModel):
  reference:str
  action:str
  note:str=Field(default='',max_length=500)
+
+
+class ProfileUpdate(BaseModel):
+ name:str=Field(min_length=2,max_length=160)
+class PasswordUpdate(BaseModel):
+ current_password:str=Field(max_length=120)
+ new_password:str=Field(min_length=12,max_length=120)
+ totp:str=Field(pattern=r'^\d{6}$')
+
+def account_session(req,s):
+ user,token=request_session(req,s)
+ if not user:raise HTTPException(401,'Staff login required')
+ require_csrf(req,s,token)
+ return user,token
+
+@router.put('/account/profile')
+def update_profile(p:ProfileUpdate,req:Request):
+ with DB() as s:
+  user,token=account_session(req,s)
+  name=p.name.strip()
+  if len(name)<2:raise HTTPException(422,'Enter your full name (at least 2 characters).')
+  user.name=name
+  audit(s,user.id,'account.profile_updated',user.id,{})
+  s.commit()
+  return {'name':name,'email':user.email}
+
+@router.post('/account/password')
+def update_password(p:PasswordUpdate,req:Request):
+ with DB() as s:
+  user,token=account_session(req,s)
+  since=utc()-timedelta(minutes=15)
+  failures=s.scalar(select(func.count(LoginAttempt.id)).where(LoginAttempt.email==user.email,LoginAttempt.success==False,LoginAttempt.created_at>=since)) or 0
+  if failures>=6:raise HTTPException(429,'Too many attempts. Try again in 15 minutes.')
+  valid=False
+  try:valid=ph.verify(user.pass_hash,p.current_password) and totp_valid(user.totp_secret,p.totp)
+  except Exception:pass
+  if not valid:
+   s.add(LoginAttempt(id=new_id(),email=user.email,ip_hash=hid('ip:'+str(req.client.host if req.client else 'unknown')),success=False));s.commit()
+   raise HTTPException(400,'Current password or authenticator code is incorrect.')
+  if p.new_password==p.current_password:raise HTTPException(422,'Choose a different new password.')
+  user.pass_hash=ph.hash(p.new_password)
+  s.execute(delete(SessionToken).where(SessionToken.user_id==user.id))
+  audit(s,user.id,'account.password_changed',user.id,{})
+  s.commit()
+  from fastapi.responses import JSONResponse
+  response=JSONResponse({'ok':True})
+  response.delete_cookie('ic_admin_session',path='/')
+  return response
+
+def authenticator_qr(uri):
+ import qrcode
+ image=qrcode.make(uri)
+ output=io.BytesIO();image.save(output,format='PNG')
+ return 'data:image/png;base64,'+base64.b64encode(output.getvalue()).decode('ascii')
 
 @router.post('/login')
 def login(p:Login,req:Request):
@@ -192,7 +246,7 @@ def create_staff(p:StaffCreate,req:Request):
   secret=totp_secret();u=User(id=new_id(),email=str(p.email).lower(),name=p.name.strip(),pass_hash=ph.hash(p.password),totp_secret=secret,active=True)
   s.add(u);s.flush();s.add(Role(id=new_id(),user_id=u.id,role=p.role,scope_kind='society',scope_id='*'))
   audit(s,actor.id,'staff.create',u.id,{'email':u.email,'role':p.role});s.commit()
-  return {'id':u.id,'totp_uri':totp_uri(u.email,secret),'warning':'Save authenticator setup securely. It is displayed only once.'}
+  return {'id':u.id,'totp_uri':totp_uri(u.email,secret),'totp_qr':authenticator_qr(totp_uri(u.email,secret)),'warning':'Save authenticator setup securely. It is displayed only once.'}
 @router.post('/people/{uid}/active')
 def set_active(uid:str,active:bool,req:Request):
  with DB() as s:
