@@ -1,0 +1,76 @@
+"""Strict event-story HTML subset; legacy descriptions remain literal text.
+
+Every rich description is tagged with RICH_PREFIX. Anything without the prefix
+is treated as plain text, preserving existing event data and escaping HTML.
+"""
+import html
+import re
+from html.parser import HTMLParser
+
+RICH_PREFIX='ICRICH1:'
+MAX_RICH_LENGTH=30000
+BLOCK={'p','h2','h3','h4','blockquote','ul','ol','li'}
+ALLOWED=BLOCK|{'br','strong','em','u','span','a'}
+IGNORE={'script','style','svg','math','iframe','object','embed','form','textarea','template','video','audio'}
+FONT_MAP={'1':'12','2':'14','3':'16','4':'18','5':'24','6':'30','7':'36'}
+SAFE_SIZES={'12','14','16','18','20','24','28','30','32','36'}
+
+class Sanitizer(HTMLParser):
+ def __init__(self):
+  super().__init__(convert_charrefs=True)
+  self.out=[]
+  self.stack=[]
+  self.ignored=0
+ def handle_starttag(self,tag,attrs):
+  if tag in IGNORE:
+   self.ignored+=1;return
+  if self.ignored:return
+  if tag in ('b','i','div','font'):
+   normalized={'b':'strong','i':'em','div':'p','font':'span'}[tag]
+  else:normalized=tag
+  if normalized not in ALLOWED:return
+  attr=dict(attrs)
+  safeattrs=''
+  if tag=='font':
+   pixels=FONT_MAP.get(str(attr.get('size','')))
+   if pixels:safeattrs=f' style="font-size:{pixels}px"'
+  elif normalized=='span':
+   match=re.search(r'(?:^|;)\s*font-size\s*:\s*(12|14|16|18|20|24|28|30|32|36)px\s*(?:;|$)',attr.get('style',''),re.I)
+   if match and match.group(1) in SAFE_SIZES:safeattrs=f' style="font-size:{match.group(1)}px"'
+  elif normalized=='a':
+   link=(attr.get('href') or '').strip()
+   if re.match(r'^https?://[^\s<>"\']+$',link,re.I) or re.match(r'^mailto:[^\s<>"\']+@[^\s<>"\']+$',link,re.I):
+    safeattrs=' href="'+html.escape(link,quote=True)+'" target="_blank" rel="noopener noreferrer nofollow"'
+   else:
+    normalized='span'
+  self.out.append('<'+normalized+safeattrs+'>')
+  if normalized!='br':self.stack.append(normalized)
+ def handle_startendtag(self,tag,attrs):
+  self.handle_starttag(tag,attrs)
+  if tag!='br':self.handle_endtag(tag)
+ def handle_endtag(self,tag):
+  if tag in IGNORE:
+   if self.ignored:self.ignored-=1
+   return
+  if self.ignored:return
+  normalized={'b':'strong','i':'em','div':'p','font':'span'}.get(tag,tag)
+  if normalized in self.stack:
+   while self.stack:
+    opened=self.stack.pop();self.out.append('</'+opened+'>')
+    if opened==normalized:break
+ def handle_data(self,data):
+  if not self.ignored:self.out.append(html.escape(data,quote=False))
+ def handle_entityref(self,name):self.handle_data(html.unescape('&'+name+';'))
+ def handle_charref(self,name):self.handle_data(html.unescape('&#'+name+';'))
+ def handle_comment(self,data):pass
+ def clean(self,value):
+  self.feed(value)
+  self.close()
+  while self.stack:self.out.append('</'+self.stack.pop()+'>')
+  return ''.join(self.out)
+
+def clean_story(value):
+ if not isinstance(value,str):return ''
+ if len(value)>MAX_RICH_LENGTH:raise ValueError('Full event description exceeds 30,000 characters')
+ if not value.startswith(RICH_PREFIX):return value
+ return RICH_PREFIX+Sanitizer().clean(value[len(RICH_PREFIX):])

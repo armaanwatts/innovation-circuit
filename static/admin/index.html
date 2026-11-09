@@ -1,0 +1,529 @@
+<!doctype html><html lang="en" data-theme="dark"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark light">
+<title>Management — Innovation Circuit</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;1,600&family=DM+Sans:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#101215;--ink:#f3f1eb;--muted:#a4a8b0;--line:rgba(255,255,255,.14);--glass:rgba(26,30,39,.82);--solid:#1c202a;--accent:#5eead4;--soft:rgba(94,234,212,.1);--danger:#fd9aa1;--radius:18px;color-scheme:dark}
+:root[data-theme=light]{--bg:#f1f1ef;--ink:#1d2427;--muted:#667079;--line:rgba(25,33,43,.14);--glass:rgba(255,255,255,.76);--solid:#fff;--accent:#0f766e;--soft:rgba(15,118,110,.085);--danger:#b3273d;color-scheme:light}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:14px/1.55 Inter,system-ui,sans-serif}button,input,select,textarea{font:inherit}a{color:inherit;text-decoration:none}button{cursor:pointer;color:inherit}button:disabled{cursor:not-allowed;opacity:.5}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:3px}h1,h2,h3,p{margin:0}.muted{color:var(--muted)}.eyebrow{font:700 10px/1.3 'DM Sans',sans-serif;letter-spacing:.2em;text-transform:uppercase;color:var(--accent)}.serif{font-family:'Cormorant Garamond',Georgia,serif;font-style:italic;color:var(--accent);font-weight:500}.btn{border:1px solid var(--line);background:var(--glass);border-radius:99px;padding:10px 15px;font-size:12px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:8px;transition:transform .2s}.btn:hover{transform:translateY(-1px)}.primary{background:var(--accent);color:#07372e;border-color:var(--accent)}:root[data-theme=light] .primary{color:#fff}.danger{color:var(--danger);border-color:color-mix(in srgb,var(--danger) 40%,transparent)}.tiny{padding:7px 12px}.field{display:grid;gap:6px;min-width:0}.field label{font-size:11px;color:var(--muted);font-weight:700;letter-spacing:.01em}.input{padding:11px 12px;width:100%;min-width:0;border:1px solid var(--line);border-radius:10px;background:var(--glass);color:var(--ink);outline:none}.input:focus{border-color:var(--accent)}textarea.input{resize:vertical;min-height:90px}.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.three{grid-template-columns:repeat(3,minmax(0,1fr))}.grid{display:grid;gap:16px}.stack{display:grid;gap:15px}.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.spread{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}.panel{background:var(--glass);border:1px solid var(--line);border-radius:var(--radius);padding:22px;backdrop-filter:blur(16px);box-shadow:0 20px 55px rgba(0,0,0,.035)}.panel h3{font-size:17px;letter-spacing:-.035em;margin:0 0 9px}.tag{border-radius:99px;padding:5px 10px;color:var(--accent);background:var(--soft);font-size:11px;font-weight:700}.mutedtag{color:var(--muted);background:rgba(128,128,128,.10)}.warn{border:1px solid rgba(244,177,77,.4);background:rgba(244,177,77,.085);padding:12px 14px;border-radius:10px;font-size:12px}.error{padding:13px 16px;background:rgba(246,77,96,.1);border:1px solid rgba(246,77,96,.36);border-radius:12px;color:var(--danger);font-size:12px}.success{padding:13px 16px;background:var(--soft);border:1px solid var(--accent);border-radius:12px;color:var(--accent);font-size:12px}.empty{text-align:center;padding:40px 20px;border:1px dashed var(--line);border-radius:15px;color:var(--muted)}.tbl-wrap{overflow-x:auto}.tbl{width:100%;border-collapse:collapse;min-width:570px;font-size:12px;text-align:left}.tbl th{font-size:10px;text-transform:uppercase;letter-spacing:.13em;color:var(--muted);font-weight:700}.tbl th,.tbl td{border-bottom:1px solid var(--line);padding:12px 10px}.tbl tr:last-child td{border-bottom:0}.tbl button{white-space:nowrap}.panehead{margin-bottom:24px}.panehead h1{font-weight:600;letter-spacing:-.065em;font-size:clamp(30px,4vw,48px);line-height:1.04;margin:11px 0}.panehead p{color:var(--muted);max-width:60ch}.stat{display:flex;flex-direction:column;gap:12px;min-height:132px}.stat strong{font-size:38px;font-weight:600;letter-spacing:-.07em}.stat p{font-size:12px;color:var(--muted)}.cosmos{position:fixed;inset:0;z-index:-2;pointer-events:none;background:radial-gradient(ellipse 75% 43% at 46% -14%,rgba(78,145,236,.24),transparent),radial-gradient(ellipse 35% 35% at 82% -5%,rgba(239,89,216,.14),transparent)}.cosmos:after{content:'';position:absolute;inset:0;background-image:radial-gradient(rgba(195,203,254,.55) .7px,transparent 1px);background-size:166px 160px;mask-image:linear-gradient(#000,transparent 73%);opacity:.32}
+.shell{display:grid;grid-template-columns:250px minmax(0,1fr);min-height:100vh}.side{border-right:1px solid var(--line);background:color-mix(in srgb,var(--bg) 70%,transparent);backdrop-filter:blur(20px);padding:26px 13px;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:16px}.brand{display:flex;align-items:center;gap:11px;padding:0 12px}.mark{border:1px solid var(--accent);background:var(--soft);width:42px;height:42px;display:grid;place-items:center;border-radius:13px;color:var(--accent);font-weight:800;font-size:15px}.brandname{font:700 12px/1.4 'DM Sans',sans-serif;letter-spacing:.08em}.brandname span{display:block;font-size:10px;color:var(--accent);letter-spacing:.17em}.navlist{display:grid;gap:5px;margin-top:18px}.navitem{display:flex;gap:12px;align-items:center;text-align:left;width:100%;background:none;border:0;padding:12px 14px;border-radius:11px;color:var(--muted);font-weight:650;font-size:12px}.navitem:hover,.navitem.selected{color:var(--accent);background:var(--soft)}.navitem span:first-child{font-size:17px;line-height:1}.sidebottom{margin-top:auto;display:grid;gap:8px;padding:12px}.main{padding:31px clamp(18px,4vw,54px) 65px;max-width:1500px;width:100%;margin:auto}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-bottom:22px;border-bottom:1px solid var(--line);margin-bottom:28px}.avatar{width:34px;height:34px;border:1px solid var(--line);border-radius:50%;display:grid;place-items:center;background:var(--soft);font-weight:800;color:var(--accent)}.login-screen{display:grid;place-items:center;min-height:100vh;padding:24px}.login{width:min(440px,100%);padding:32px;border-radius:25px;background:var(--glass);border:1px solid var(--line);box-shadow:0 25px 70px rgba(0,0,0,.12);backdrop-filter:blur(25px)}.login h1{font-size:42px;letter-spacing:-.065em;line-height:1.05;margin:20px 0 12px}.login p{color:var(--muted);font-size:13px}.login form{margin-top:24px;display:grid;gap:15px}.login .btn{padding:13px}.sep{border:0;border-top:1px solid var(--line);margin:19px 0}.actions{display:flex;gap:7px;flex-wrap:wrap}.scopefields{display:grid;grid-template-columns:1fr 1fr;gap:12px}.caprow{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}.caprow:last-child{border:0}.caprow label{font-weight:650;font-size:12px}.caprow small{display:block;font-size:10px;color:var(--muted);font-weight:400}.caprow select{width:120px;padding:8px}.formfoot{display:flex;justify-content:flex-end;gap:9px;margin-top:12px}.help{font-size:11px;color:var(--muted)}.modal-mask{position:fixed;inset:0;z-index:90;background:rgba(5,7,10,.75);display:grid;place-items:center;padding:20px;overflow:auto}.modal{background:var(--solid);border:1px solid var(--line);border-radius:20px;padding:24px;width:min(880px,100%);max-height:90vh;overflow:auto}.modal h2{margin:0 0 14px}.close{float:right}pre{white-space:pre-wrap;word-break:break-all;background:var(--soft);padding:13px;border-radius:11px;font-size:11px}.pill{border:1px solid var(--line);padding:9px 14px;background:var(--glass);border-radius:99px;font-size:11px}.cols > *{min-width:0}#toast{position:fixed;right:20px;bottom:20px;z-index:120;max-width:min(430px,90vw)}
+@media(max-width:950px){.shell{grid-template-columns:78px minmax(0,1fr)}.side{padding-inline:8px}.brandname,.navitem .nav-label,.sidebottom .muted,.sidebottom .textlink{display:none}.brand{padding:0 8px}.navitem{justify-content:center;padding:12px 0}.navitem span:first-child{font-size:20px}.sidebottom{padding:5px}}
+@media(max-width:640px){.shell{display:block;padding-bottom:72px}.side{height:auto;padding:10px;position:fixed;z-index:50;inset:auto 0 0;border-right:0;border-top:1px solid var(--line);background:var(--bg)}.brand,.sidebottom{display:none}.navlist{display:flex;margin:0;overflow:auto;gap:4px}.navitem{min-width:52px;padding:9px 11px}.main{padding:22px 15px 45px}.top{margin-bottom:18px}.cols,.three,.scopefields{grid-template-columns:1fr}.panel{padding:16px}.stat{min-height:96px}.stat strong{font-size:30px}.panehead h1{font-size:32px}.login{padding:24px}.modal{padding:15px}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;scroll-behavior:auto!important;transition:none!important}}
+
+/* Live QR camera controls, distinct from the manual/offline fallback. */
+.scan-tools{display:flex;flex-wrap:wrap;gap:9px;margin:12px 0 8px}
+.scan-tools .btn{cursor:pointer}.qr-camerabox{position:relative;margin:12px 0;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:#080b0f;max-width:100%}
+.qr-camerabox video{width:100%;display:block;max-height:390px;min-height:220px;object-fit:cover}
+.qr-camerabox::after{content:"";position:absolute;pointer-events:none;left:24%;top:16%;width:52%;height:68%;border:3px solid #5eead4;border-radius:14px;box-shadow:0 0 0 200px rgba(0,0,0,.1)}
+.qr-note{font-size:12px;color:var(--muted);line-height:1.5;margin-bottom:8px;min-height:19px}
+
+.people-columns{grid-template-columns:minmax(250px,.8fr) minmax(0,1.2fr)}
+.role-permissions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:14px 0}
+.role-choice{display:flex;align-items:flex-start;gap:10px;padding:11px;border:1px solid var(--line);border-radius:12px;background:var(--glass);font-size:12px;line-height:1.4;cursor:pointer}
+.role-choice input{width:18px;height:18px;flex:none;accent-color:var(--accent)}
+.role-choice small{display:block;color:var(--muted);font-size:10px;margin-top:3px}
+.role-card{padding:13px 0;border-bottom:1px solid var(--line);display:flex;align-items:flex-start;justify-content:space-between;gap:9px}
+.role-card:last-child{border:0}.roster-toolbar{display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin:12px 0}
+.roster-toolbar input{min-width:170px;flex:1}.roster-list{max-height:430px;overflow:auto}
+.roster-row{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) auto;gap:10px;align-items:center;border-top:1px solid var(--line);padding:11px 2px;font-size:12px}
+.roster-row small{display:block;color:var(--muted);font-size:10px}
+@media(max-width:750px){.people-columns{grid-template-columns:minmax(0,1fr)}.role-permissions{grid-template-columns:1fr}.roster-row{grid-template-columns:1fr auto}.roster-row .roster-ticket{grid-column:1/-1}.role-card{flex-wrap:wrap}}
+
+@media(max-width:640px){
+ #view table.event-table{display:block;overflow:visible;max-width:100%}
+ #view .event-table thead{display:none}
+ #view .event-table tbody{display:grid;gap:12px}
+ #view .event-table tbody tr{display:grid;gap:11px;border:1px solid var(--line);border-radius:13px;padding:14px;background:var(--glass)}
+ #view .event-table tbody td{display:block;min-width:0!important;max-width:100%;padding:0!important;border:0!important;overflow-wrap:anywhere}
+ #view .event-table tbody td:before{content:attr(data-label);display:block;color:var(--muted);font-size:10px;letter-spacing:.12em;text-transform:uppercase;margin-bottom:3px}
+ #view .event-table tbody td .actions{display:flex;gap:8px;flex-wrap:wrap}
+}
+</style><style id="ic-mobile-optimisation">
+
+/* IC Management Mobile Layout v1 — touch-first, readable and safe-area aware. */
+html,body{max-width:100%;overflow-x:clip}
+.main,#root,#view,.shell,.panel,.cols,.grid,.top{min-width:0}
+#view table{display:block;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
+#view table th,#view table td{min-width:100px;vertical-align:top;overflow-wrap:anywhere}
+#view pre{white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word}
+.input,select,textarea{max-width:100%}
+@media(max-width:800px){
+  .main{padding:23px 16px 52px}
+  .panehead h1{font-size:clamp(27px,6vw,38px);overflow-wrap:anywhere}
+  .panel{padding:17px}
+  .cols{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .three{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .top{flex-wrap:wrap;gap:10px;padding-bottom:14px;margin-bottom:20px}
+  .actions,.formfoot{gap:8px}
+  .btn{min-height:42px;white-space:normal;text-align:center}
+  .scopefields{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .qr-camerabox video{width:100%;height:auto;min-height:200px;max-height:50svh;object-fit:cover}
+  .scan-tools .btn,.scan-tools label.btn{min-height:44px}
+  .modal-mask{padding:14px;align-items:start;overscroll-behavior:contain}
+  .modal{max-width:100%;max-height:calc(100svh - 28px);overflow:auto}
+}
+@media(max-width:640px){
+  .shell{display:block;padding-bottom:calc(92px + env(safe-area-inset-bottom,0px))}
+  .side{display:block;position:fixed;inset:auto 0 0 0;z-index:60;height:auto;padding:6px 8px calc(6px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line);border-right:0;background:var(--solid);box-shadow:0 -10px 28px rgba(0,0,0,.13);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+  .side .brand,.side .sidebottom{display:none}
+  .navlist{display:flex;align-items:stretch;gap:5px;margin:0;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scrollbar-width:thin;padding:0 0 2px}
+  .navitem{display:flex;flex:0 0 83px;min-width:83px;min-height:58px;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:6px 4px;text-align:center;scroll-snap-align:center;border-radius:11px}
+  .navitem span:first-child{font-size:18px;line-height:1}
+  .navitem .nav-label{display:block!important;font-size:10px;line-height:1.15;white-space:normal;text-align:center;max-width:82px}
+  .main{width:100%;padding:18px 14px 30px}
+  .top{position:relative;align-items:center}
+  .top .muted{max-width:135px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .panehead h1{font-size:clamp(27px,8vw,36px)}
+  .cols,.three,.scopefields{grid-template-columns:minmax(0,1fr)}
+  .grid{gap:12px}
+  .panel{padding:15px;min-width:0;overflow-wrap:anywhere;border-radius:14px}
+  .stat{min-height:88px}
+  .stat strong{font-size:27px}
+  .input{font-size:16px;min-height:44px}
+  input,select,textarea{font-size:16px!important}
+  .caprow{grid-template-columns:minmax(0,1fr) auto;gap:8px}
+  .caprow label{overflow-wrap:anywhere}
+  .caprow select{max-width:112px;width:112px}
+  .scan-tools{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .scan-tools>*{max-width:100%}
+  .scan-tools .btn,.scan-tools label.btn{padding:10px 8px;white-space:normal;min-height:44px;justify-content:center}
+  .qr-camerabox video{max-height:42svh;min-height:180px}
+  .qr-camerabox::after{left:16%;width:68%;top:12%;height:76%}
+  .formfoot{flex-wrap:wrap}
+  .formfoot>*{flex:1 1 auto}
+  .modal-mask{padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px));align-items:start}
+  .modal{padding:15px 13px;border-radius:15px;max-height:calc(100svh - 16px - env(safe-area-inset-bottom,0px))}
+  .modal .close{min-width:38px;min-height:38px}
+  .login-screen{min-height:100svh;padding:16px}
+  .login{padding:23px 18px;border-radius:19px}
+  .login h1{font-size:36px}
+  #toast{bottom:calc(94px + env(safe-area-inset-bottom,0px));right:10px;left:10px;max-width:none}
+}
+@media(max-width:370px){
+  .navitem{min-width:76px;flex-basis:76px}
+  .top .muted{display:none}
+  .scan-tools{grid-template-columns:minmax(0,1fr)}
+  .caprow{grid-template-columns:minmax(0,1fr)}
+  .caprow select{width:100%;max-width:100%}
+}
+@media(prefers-reduced-motion:reduce){
+  .navlist{scroll-behavior:auto}
+}
+
+</style>
+<meta name="ic-combined-update" content="20261107-cms-v1"><meta name="ic-mobile-build" content="IC-MOBILE-FIX-20261107-V2"><meta name="ic-role-roster-build" content="20261107-role-roster-v1">
+</head><body><div class="cosmos" aria-hidden="true"></div><div id="root"></div><div id="toast" role="status" aria-live="polite"></div>
+<script>
+(()=>{
+'use strict';
+const $=s=>document.querySelector(s),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let auth=null,csrf='',people=[],events=[],activeEvent='',activePerson='',page='overview',scopeKind='society',scopeId='*',includeRemovedEvents=false;
+const navItems=[['overview','◈','Overview'],['events','▦','Events'],['registrations','♙','Attendees'],['checkin','▧','Check-in'],['certificates','✧','Certificates'],['finance','₹','Finance'],['people','♧','People & access'],['website','▣','Website CMS'],['audit','⌁','Audit & delivery']];
+const capMap={overview:null,events:null,registrations:'registrations.view',checkin:'checkin.access',certificates:'certificates.draft',finance:'finance.view',people:'people.manage',website:'content.manage',audit:'audit.view'};
+const can=k=>auth?.allowed_society?.includes(k),assigned=()=>events.some(e=>Object.values(e.allowed_actions||{}).some(Boolean));
+function toast(t,error=false){$('#toast').innerHTML=`<div class="${error?'error':'success'}">${esc(t)}</div>`;setTimeout(()=>{if($('#toast'))$('#toast').innerHTML=''},6500)}
+async function api(path,opts={}){let response;try{response=await fetch('/api'+path,{...opts,credentials:'same-origin',headers:{...((opts.body instanceof FormData)?{}:{'Content-Type':'application/json'}),...(opts.method&&opts.method!=='GET'?{'X-CSRF-Token':csrf}:{}),...(opts.headers||{})}})}catch(ex){const error=new Error('Cannot reach the server. Check your Wi-Fi connection.');error.isNetworkFailure=true;throw error}let data={};try{data=await response.json()}catch{}if(!response.ok){if(response.status===401){auth=null;loginScreen()}throw Error(typeof data.detail==='string'?data.detail:'Request rejected. Review the form and try again.')}return data}
+const post=(path,p)=>api(path,{method:'POST',body:JSON.stringify(p||{})});const put=(path,p)=>api(path,{method:'PUT',body:JSON.stringify(p||{})});const del=path=>api(path,{method:'DELETE'});
+function theme(){let x=localStorage.getItem('ic_admin_theme')||'dark';document.documentElement.dataset.theme=x}
+function toggleTheme(){let x=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=x;localStorage.setItem('ic_admin_theme',x)}
+function loginScreen(msg=''){auth=null;$('#root').innerHTML=`<div class="login-screen"><section class="login"><div class="brand" style="padding:0"><div class="mark">IC</div><div class="brandname">INNOVATION CIRCUIT<span>MANAGEMENT</span></div></div><div class="eyebrow" style="margin-top:30px">ONE CONNECTED WORKSPACE</div><h1>Welcome <span class="serif">back.</span></h1><p>Staff access requires your individual password and six-digit authenticator code. Permissions are assigned by the Super Admin.</p>${msg?`<div class="error" style="margin-top:15px">${esc(msg)}</div>`:''}<form id="loginForm"><div class="field"><label>Email address</label><input class="input" name="email" type="email" autocomplete="username" required></div><div class="field"><label>Password</label><input class="input" name="password" type="password" autocomplete="current-password" required></div><div class="field"><label>Authenticator code</label><input class="input" name="totp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" placeholder="6-digit code" required></div><button class="btn primary" type="submit">Sign in securely ↗</button></form><p style="margin-top:19px"><a href="/">← Main website</a> · <a href="/events">Events</a></p></section></div>`;
+ $('#loginForm').onsubmit=async ev=>{ev.preventDefault();let d=Object.fromEntries(new FormData(ev.target));try{let r=await api('/admin/login',{method:'POST',body:JSON.stringify(d)});csrf=r.csrf;await bootstrap()}catch(err){loginScreen(err.message)}}}
+async function bootstrap(){try{auth=await api('/admin/me');csrf=auth.csrf;events=await api('/admin/events');layout();show(page)}catch{loginScreen()}}
+function layout(){const options=navItems.filter(([key])=>['overview','events'].includes(key)||can(capMap[key])|| (['registrations','checkin','certificates','finance'].includes(key)&&events.some(e=>e.allowed_actions?.[capMap[key]])));$('#root').innerHTML=`<div class="shell"><aside class="side"><div class="brand"><div class="mark">IC</div><div class="brandname">INNOVATION CIRCUIT<span>MANAGEMENT</span></div></div><nav class="navlist" id="navlist" aria-label="Management navigation">${options.map(([key,ic,title])=>`<button class="navitem" data-page="${key}" aria-label="${title}"><span>${ic}</span><span class="nav-label">${title}</span></button>`).join('')}</nav><div class="sidebottom"><span class="muted" style="font-size:11px">Shared governance, scoped workspaces.</span><a href="/" class="muted textlink" style="font-size:12px">↗ Main website</a><button class="btn tiny" id="logout">Sign out</button></div></aside><main class="main"><header class="top"><div class="eyebrow">UNIVERSITY OF YORK · MUMBAI</div><div class="row"><button class="btn tiny" id="theme" aria-label="Toggle theme">◐ Theme</button><span class="avatar">${esc((auth.name||'IC').slice(0,1).toUpperCase())}</span><span class="muted" style="font-size:12px">${esc(auth.name)}</span></div></header><section id="view" aria-live="polite"></section></main></div>`;
+ document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>show(b.dataset.page));$('#logout').onclick=async()=>{try{await post('/admin/logout',{})}finally{csrf='';loginScreen()}};$('#theme').onclick=toggleTheme;}
+function title(ey,h,sub){return `<div class="panehead"><span class="eyebrow">${ey}</span><h1>${h}</h1><p>${sub}</p></div>`}
+function chooseEvent(){return `<select class="input" id="activeEvent"><option value="">Select an assigned event</option>${events.map(e=>`<option value="${esc(e.slug)}" ${e.slug===activeEvent?'selected':''}>${esc(e.title)} · ${esc(e.status)}</option>`).join('')}</select>`}
+function wireEventSelector(){let sel=$('#activeEvent');if(sel)sel.onchange=()=>{activeEvent=sel.value;show(page)}}
+function show(which){stopQrCamera();page=which;document.querySelectorAll('[data-page]').forEach(x=>x.classList.toggle('selected',x.dataset.page===which));const views={overview,eventsPage,registrationsPage,checkinPage,certificatesPage,financePage,peoplePage,auditPage};const fn={overview:overview,events:eventsPage,registrations:registrationsPage,checkin:checkinPage,certificates:certificatesPage,finance:financePage,people:peoplePage,website:websitePage,audit:auditPage}[which]||overview;fn()}
+async function refreshEvents(){events=await api('/admin/events'+(includeRemovedEvents?'?include_removed=true':''))}
+function overview(){let published=events.filter(x=>x.status==='published').length;$('#view').innerHTML=title('ADMIN / OVERVIEW','Ideas into <span class="serif">action.</span>','Your capabilities determine what you can manage. Everyone works within the same integrated platform.')+`<div class="cols three"><div class="panel stat"><span class="eyebrow">EVENTS IN WORKSPACE</span><strong>${events.length}</strong><p>Events within your role or assigned scope</p></div><div class="panel stat"><span class="eyebrow">PUBLICLY PUBLISHED</span><strong>${published}</strong><p>Leadership-approved event listings</p></div><div class="panel stat"><span class="eyebrow">EFFECTIVE SYSTEM RIGHTS</span><strong>${auth.allowed_society.length}</strong><p>Society-wide capabilities, plus scoped assignments</p></div></div><div class="panel" style="margin-top:18px"><h3>Quick actions</h3><p class="muted" style="margin-bottom:18px">Access is enforced by the backend, not just the menu.</p><div class="actions"><button class="btn primary" data-open="events">Manage events ↗</button>${can('people.manage')?'<button class="btn" data-open="people">Member permissions ↗</button>':''}<a class="btn" href="/events">Public events ↗</a><a class="btn" href="/">Main website ↗</a></div></div>`;document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>show(b.dataset.open))}
+function eventsPage(){
+ const canRemove=can('events.delete')||events.some(e=>e.allowed_actions?.['events.delete']);
+ const rows=events.map(e=>{
+  const removed=e.status==='deleted';
+  const a=e.allowed_actions||{};
+  const actions=removed
+   ? `${a['events.delete']?`<button class="btn tiny" data-restore="${esc(e.slug)}">Restore to draft</button>`:''}`
+   : `${a['events.edit']?`<button class="btn tiny" data-edit="${esc(e.slug)}">Edit</button><button class="btn tiny" data-submit="${esc(e.slug)}">Submit</button>`:''}${a['events.publish']?`<button class="btn tiny primary" data-publish="${esc(e.slug)}">Publish</button>`:''}${a['events.archive']?`<button class="btn tiny" data-archive="${esc(e.slug)}">Archive</button>`:''}${a['events.delete']?`<button class="btn tiny" style="border-color:#c66;color:#b43e45" data-remove="${esc(e.slug)}">Remove event</button>`:''}`;
+  return `<tr><td data-label="Event"><strong>${esc(e.title)}</strong><br><span class="muted">${esc(e.category)} · ${esc(e.division)}</span></td><td data-label="Schedule">${esc((e.start||'').replace('T',' ').slice(0,16))}</td><td data-label="Status"><span class="tag">${esc(e.status)}</span>${e.pending_revision?' <span class="tag mutedtag">Revision pending</span>':''}</td><td data-label="Actions"><div class="actions">${actions||'<span class="muted">No actions</span>'}</div></td></tr>`;
+ }).join('');
+ $('#view').innerHTML=title('EVENTS / WORKSPACE','Every experience <span class="serif">starts here.</span>','Create genuine events, review drafts, and publish only after authorised leadership approval.')+
+ `<div class="spread" style="margin-bottom:15px;gap:12px;flex-wrap:wrap"><span class="muted">${events.length} event(s) in this view</span><div class="actions">${canRemove?`<button id="toggleRemoved" class="btn">${includeRemovedEvents?'Hide removed events':'Show removed events'}</button>`:''}${can('events.create')||auth.roles.some(r=>r.role==='division_head'&&r.scope_kind==='division')?'<button id="newEvent" class="btn primary">+ Create event</button>':''}</div></div><div class="panel tbl-wrap">${events.length?`<table class="tbl event-table"><thead><tr><th>Event</th><th>Schedule</th><th>Status</th><th>Actions</th></tr></thead><tbody>${rows}</tbody></table>`:'<div class="empty">No events in this view.</div>'}</div><p class="muted" style="font-size:12px;margin-top:12px">Remove hides an event from listings while retaining its registrations, payments, certificates and audit history. Restoring returns it to a draft that must be approved again.</p>`;
+ if($('#newEvent'))$('#newEvent').onclick=()=>eventEditor(null);
+ if($('#toggleRemoved'))$('#toggleRemoved').onclick=async()=>{includeRemovedEvents=!includeRemovedEvents;try{await refreshEvents();eventsPage()}catch(e){toast(e.message,true)}};
+ document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>eventEditor(events.find(e=>e.slug===b.dataset.edit)));
+ document.querySelectorAll('[data-submit]').forEach(b=>b.onclick=()=>eventAction(b.dataset.submit,'submit'));
+ document.querySelectorAll('[data-publish]').forEach(b=>b.onclick=()=>eventAction(b.dataset.publish,'publish'));
+ document.querySelectorAll('[data-archive]').forEach(b=>b.onclick=()=>eventAction(b.dataset.archive,'archive'));
+ document.querySelectorAll('[data-remove]').forEach(b=>b.onclick=()=>eventAction(b.dataset.remove,'delete'));
+ document.querySelectorAll('[data-restore]').forEach(b=>b.onclick=()=>eventAction(b.dataset.restore,'restore'));
+}
+async function eventAction(slug,action){
+ const name=events.find(e=>e.slug===slug)?.title||slug;
+ if(action==='delete'){
+  const confirmation=prompt(`REMOVE EVENT: ${name}\n\nThis hides the event and stops new check-ins. Registrations and audit records are retained.\n\nType the event URL slug (${slug}) to continue:`);
+  if(confirmation!==slug)return;
+ }else if(!confirm(`${action==='restore'?'Restore as a draft':action==='archive'?'Archive':action==='publish'?'Publish or approve':'Submit'} the event "${name}"?`))return;
+ try{
+  await post('/admin/events/'+encodeURIComponent(slug)+'/'+action,{});
+  if(action==='delete'&&activeEvent===slug)activeEvent='';
+  await refreshEvents();eventsPage();
+  toast(({delete:'Event removed (recoverable)',restore:'Event restored to draft',archive:'Event archived',publish:'Event published',submit:'Event submitted for approval'})[action]);
+ }catch(e){toast(e.message,true)}
+}
+function editorText(arr){return Array.isArray(arr)?arr.map(a=>Array.isArray(a)?a.join(' | '):String(a)).join('\n'):''}
+function eventEditor(e){let data=e||{};let ticketData=(e?.tickets||[]).map(t=>`${t.name}|${t.price}|${t.capacity}|${t.payment_method||'manual'}`).join('\n');$('#view').innerHTML=title('EVENT STUDIO / '+(e?'EDIT':'CREATE'),e?'Refine the <span class="serif">experience.</span>':'Build something <span class="serif">new.</span>','Complete the event details. Once published, date, venue, capacity and eligibility changes require leadership reapproval.')+`<form id="eventForm" class="stack"><div class="panel"><h3>Event identity</h3><div class="cols"><div class="field"><label>Event title *</label><input class="input" name="title" required value="${esc(data.title||'')}"></div><div class="field"><label>Public URL slug *</label><input class="input" name="slug" pattern="[a-z0-9]+(-[a-z0-9]+)*" ${e?'readonly':''} required value="${esc(data.slug||'')}"></div><div class="field"><label>Custom event category</label><input class="input" name="category" value="${esc(data.category||'Conversation')}"></div><div class="field"><label>Division / workstream</label><input class="input" name="division" value="${esc(data.division||'general')}"></div><div class="field"><label>Start (local datetime + timezone)</label><input class="input" type="datetime-local" name="start" required value="${esc((data.start||'').slice(0,16))}"></div><div class="field"><label>End (optional)</label><input class="input" type="datetime-local" name="end" value="${esc((data.end||'').slice(0,16))}"></div><div class="field"><label>Duration label</label><input class="input" name="duration" value="${esc(data.duration||'')}"></div><div class="field"><label>Mode</label><select class="input" name="mode"><option ${data.mode==='In person'?'selected':''}>In person</option><option ${data.mode==='Hybrid'?'selected':''}>Hybrid</option><option ${data.mode==='Online'?'selected':''}>Online</option></select></div><div class="field"><label>Location label</label><input class="input" name="location" value="${esc(data.location||'University of York, Mumbai')}"></div><div class="field"><label>Venue details</label><input class="input" name="venue" value="${esc(data.venue||'')}"></div></div></div><div class="panel"><h3>Visibility & eligibility</h3><div class="cols"><div class="field"><label>Visibility</label><select class="input" name="visibility">${['public','unlisted','private'].map(v=>`<option value="${v}" ${data.visibility===v?'selected':''}>${v}</option>`).join('')}</select></div><div class="field"><label>Who is eligible?</label><select class="input" name="eligibility">${['all','york','invite'].map(v=>`<option value="${v}" ${data.eligibility===v?'selected':''}>${v}</option>`).join('')}</select></div><div class="field"><label>Total event capacity</label><input class="input" name="capacity" type="number" min="1" value="${esc(data.capacity||40)}" required></div><div class="field"><label>Invitations required?</label><select class="input" name="invitation_required"><option value="false">No</option><option value="true" ${data.invitation_required?'selected':''}>Yes</option></select></div></div></div><div class="panel"><h3>Event story, speakers & agenda</h3><div class="stack"><div class="field"><label>Card description</label><textarea class="input" name="description">${esc(data.description||'')}</textarea></div><div class="field"><label>Full event description</label><textarea class="input" name="long">${esc(data.long||'')}</textarea></div><div class="cols"><div class="field"><label>Speaker / host</label><input class="input" name="speaker" value="${esc(data.speaker||'')}"></div><div class="field"><label>Speaker role</label><input class="input" name="speakerRole" value="${esc(data.speakerRole||'')}"></div></div><div class="field"><label>Agenda — one per line: Time | Description</label><textarea class="input" name="agenda">${esc(editorText(data.agenda||[]))}</textarea></div><div class="field"><label>FAQ — one per line: Question | Answer</label><textarea class="input" name="faqs">${esc(editorText(data.faqs||[]))}</textarea></div><div class="field"><label>Additional registration question</label><input class="input" name="question" value="${esc(data.question||'')}"></div></div></div><div class="panel"><h3>Ticket categories</h3><p class="help">One per line: Category name | Price in ₹ | Quota | manual or gateway. Online gateway requires approved provider credentials. Ticket categories are locked once registrations exist.</p><textarea class="input" name="tickets" rows="5" placeholder="General admission | 0 | 40 | manual" style="margin-top:12px">${esc(ticketData||'General admission | 0 | 40 | manual')}</textarea></div><div class="formfoot"><button class="btn" type="button" id="cancelEditor">Back</button><button class="btn primary" type="submit">${e?'Save changes':'Create event draft'} ↗</button></div></form>`;
+ $('#cancelEditor').onclick=eventsPage;
+ $('#eventForm').onsubmit=async ev=>{ev.preventDefault();let x=Object.fromEntries(new FormData(ev.target));const parseLine=value=>(value||'').split('\n').map(z=>z.split('|').map(k=>k.trim())).filter(v=>v[0]);
+ let tickets=parseLine(x.tickets).map(v=>({name:v[0],price:Number(v[1]||0),capacity:Number(v[2]||x.capacity),payment_method:v[3]==='gateway'?'gateway':'manual'}));
+ const data={...x,capacity:Number(x.capacity),invitation_required:x.invitation_required==='true',agenda:parseLine(x.agenda),faqs:parseLine(x.faqs),tickets,start:x.start?new Date(x.start).toISOString():'',end:x.end?new Date(x.end).toISOString():''};
+ try{if(e)await put('/admin/events/'+encodeURIComponent(e.slug),data);else await post('/admin/events',data);await refreshEvents();eventsPage();toast(e?'Changes saved or submitted as a pending revision':'Draft created. Submit it for leadership approval.')}catch(err){toast(err.message,true)}}}
+function eventChooser(titleText,desc){return title('EVENT OPERATIONS / '+page.toUpperCase(),titleText,desc)+`<div class="panel" style="margin-bottom:15px"><div class="field"><label>Choose an event within your assigned scope</label>${chooseEvent()}</div></div>`}
+async function registrationsPage(){
+ $('#view').innerHTML=eventChooser('Know your <span class="serif">audience.</span>','View registrations, invite guests personally, and track email delivery.');
+ wireEventSelector();
+ if(!activeEvent)return;
+ try{
+  const event=events.find(e=>e.slug===activeEvent)||{};
+  const rows=await api('/admin/events/'+encodeURIComponent(activeEvent)+'/registrations');
+  const canInvite=!!event.allowed_actions?.['invitations.manage'];
+  const people=rows.length?`<table class="tbl"><thead><tr><th>Reference</th><th>Name</th><th>Email</th><th>Status</th><th>Check-in</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.reference)}</td><td>${esc(r.name)}</td><td>${esc(r.email)}</td><td><span class="tag">${esc(r.status)}</span></td><td>${r.checked_in_at?'✓ Attended':'—'}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">No registrations yet.</div>';
+  $('#view').insertAdjacentHTML('beforeend',`<div class="panel tbl-wrap">${people}</div>`);
+  if(!canInvite)return;
+  const date=event.start?new Date(event.start).toLocaleString('en-IN',{timeZone:'Asia/Kolkata',dateStyle:'full',timeStyle:'short'})+' IST':'To be confirmed';
+  $('#view').insertAdjacentHTML('beforeend',`<div class="panel" style="margin-top:16px">
+   <div class="eyebrow">PERSONAL INVITATIONS</div><h3>Invite a <span class="serif">special guest.</span></h3>
+   <p class="help">Write a personal note, choose whether the invitation is from the society team or an authorised faculty member, and send a private registration link directly through Resend SMTP.</p>
+   <div class="cols" style="margin-top:18px;align-items:start">
+    <form id="inviteForm" class="stack">
+     <div class="cols"><div class="field"><label for="inviteName">Guest's name</label><input id="inviteName" class="input" name="guest_name" maxlength="120" placeholder="e.g. Dr Priya Sharma"></div>
+     <div class="field"><label for="inviteEmail">Guest's email *</label><input id="inviteEmail" class="input" name="email" type="email" required placeholder="guest@example.com"></div></div>
+     <div class="cols"><div class="field"><label>Invitation from</label><select class="input" name="host_type" id="inviteHostType"><option value="team">The Innovation Circuit Team</option><option value="faculty">Faculty member (authorised)</option></select></div>
+     <div class="field"><label>Inviter's name</label><input class="input" name="host_name" id="inviteHostName" value="The Innovation Circuit Team" maxlength="150"></div></div>
+     <div class="field"><label>Inviter's designation (optional)</label><input class="input" name="host_title" maxlength="160" placeholder="e.g. Faculty Advisor · Innovation Circuit"></div>
+     <label class="row" id="facultyApprovalRow" hidden><input type="checkbox" name="faculty_authorized" value="true"><span class="help" style="flex:1">I confirm this faculty member approved the invitation being sent in their name.</span></label>
+     <div class="field"><label for="inviteMessage">Your personal invitation message</label><textarea class="input" id="inviteMessage" name="personal_message" maxlength="1800" rows="4" placeholder="We would love to have you join us for a candid conversation with our students…">We would be delighted to welcome you to this special Innovation Circuit experience.</textarea></div>
+     <div class="field"><label for="inviteInfo">Important information / RSVP instructions</label><textarea class="input" id="inviteInfo" name="important_info" maxlength="1000" rows="3" placeholder="Please register before the deadline. Bring a photo ID to campus…"></textarea></div>
+     <div class="field"><label>Invitation validity</label><select name="hours" class="input"><option value="24">24 hours</option><option value="72">3 days</option><option value="168" selected>7 days</option><option value="336">14 days</option><option value="720">30 days</option></select></div>
+     <div class="row"><button class="btn primary" id="inviteSubmit" type="submit">✉ Send personalised invitation</button></div>
+     <p id="inviteStatus" class="help" role="status" aria-live="polite"></p>
+    </form>
+    <div class="panel" style="box-shadow:none;background:var(--soft)"><div class="eyebrow">LIVE EMAIL PREVIEW</div><p class="help" style="margin:8px 0 12px">The system adds the event details and unique email-bound registration link automatically.</p>
+    <div id="invitePreview" style="white-space:pre-wrap;font-size:12px;line-height:1.7;overflow-wrap:anywhere"></div></div>
+   </div>
+   <div class="panel" style="margin-top:16px;box-shadow:none"><h3>Invitations & delivery</h3><div id="inviteHistory" class="help">Loading recent invitations…</div></div>
+  </div>`);
+  const form=$('#inviteForm');
+  const hostInput=$('#inviteHostName');
+  const typeInput=$('#inviteHostType');
+  function updatePreview(){
+   const values=Object.fromEntries(new FormData(form));
+   const preview=[`Dear ${values.guest_name||'Guest'},`,'',values.personal_message||'A special invitation from The Innovation Circuit','',
+    `EVENT: ${event.title||activeEvent}`,`WHEN: ${date}`,`WHERE: ${event.venue||event.location||'Details shared by organiser'}`,`FORMAT: ${event.mode||'In person'}`,
+    ...(event.speaker?[`SPEAKER: ${event.speaker}`]:[]),'',...(values.important_info?['IMPORTANT INFORMATION:',values.important_info,'']:[]),
+    'YOUR PRIVATE REGISTRATION LINK:','[Automatically generated for the invited email and event]','',
+    `Warm regards,`,values.host_name||'The Innovation Circuit Team',values.host_title||'University of York, Mumbai'];
+   $('#invitePreview').textContent=preview.join('\n');
+  }
+  typeInput.onchange=()=>{
+   $('#facultyApprovalRow').hidden=typeInput.value!=='faculty';
+   if(typeInput.value==='team' && !hostInput.value.trim())hostInput.value='The Innovation Circuit Team';
+   if(typeInput.value==='faculty' && hostInput.value==='The Innovation Circuit Team')hostInput.value='';
+   updatePreview();
+  };
+  form.addEventListener('input',updatePreview);
+  form.addEventListener('change',updatePreview);
+  updatePreview();
+  async function refreshInviteHistory(){
+   try{
+    const list=await api('/admin/events/'+encodeURIComponent(activeEvent)+'/invitations');
+    $('#inviteHistory').innerHTML=list.length?`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Invited email</th><th>Delivery</th><th>Registration</th><th>Expiry</th></tr></thead><tbody>${list.slice(0,30).map(x=>`<tr><td>${esc(x.email)}</td><td><span class="tag">${esc(x.delivery)}</span></td><td>${x.redeemed?'Registered':'Not used'}</td><td>${esc(new Date(x.expires_at).toLocaleString('en-IN'))}</td></tr>`).join('')}</tbody></table></div>`:'No invitations have been sent for this event.';
+   }catch(err){$('#inviteHistory').textContent=err.message}
+  }
+  await refreshInviteHistory();
+  form.onsubmit=async ev=>{
+   ev.preventDefault();
+   const submit=$('#inviteSubmit'),status=$('#inviteStatus');
+   const payload=Object.fromEntries(new FormData(form));
+   payload.faculty_authorized=form.elements.faculty_authorized.checked;
+   payload.hours=Number(payload.hours);
+   submit.disabled=true;status.textContent='Preparing your invitation and contacting the email service…';
+   try{
+    const result=await post('/admin/events/'+encodeURIComponent(activeEvent)+'/invitations',payload);
+    status.textContent=result.message+(result.warning?' IMPORTANT: '+result.warning:'');
+    toast(result.delivery==='sent'?'Personal invitation sent successfully':'Invitation queued for email retry',result.delivery!=='sent');
+    await refreshInviteHistory();
+   }catch(err){status.textContent='Invitation not sent: '+err.message;toast(err.message,true)}finally{submit.disabled=false}
+  };
+ }catch(e){toast(e.message,true)}
+}
+// IndexedDB persists time-bound roster and scans. No event API response is cached by the service worker.
+function idb(){return new Promise((resolve,reject)=>{let req=indexedDB.open('ic-checkin-v2',1);req.onupgradeneeded=()=>{let d=req.result;d.createObjectStore('items')};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)})}
+async function localGet(key){let db=await idb();return new Promise((ok,no)=>{let r=db.transaction('items','readonly').objectStore('items').get(key);r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}
+async function localSet(key,val){let db=await idb();return new Promise((ok,no)=>{let t=db.transaction('items','readwrite');t.objectStore('items').put(val,key);t.oncomplete=ok;t.onerror=()=>no(t.error)})}
+async function digest(text){let bits=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text));return [...new Uint8Array(bits)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+async function offlineScan(slug,token){let roster=await localGet('roster:'+auth.id+':'+slug);if(!roster||Date.parse(roster.expires_at)<Date.now())throw Error('Offline roster expired. Reconnect to refresh it.');let hash=await digest(token);let entry=roster.entries.find(x=>x.digest===hash);if(!entry)throw Error('QR not on this authorised roster. Check online.');let queue=await localGet('queue:'+auth.id+':'+slug)||[];if(queue.some(q=>q.token===token))throw Error('This ticket has already been queued on this device.');queue.push({token,op_id:newOperationId()});await localSet('queue:'+auth.id+':'+slug,queue);return entry}
+// Camera scanner: browser camera + jsQR decoder, with native BarcodeDetector as a backup.
+// A scan submits the same token to the existing backend check-in API; it never bypasses permissions.
+let qrStream=null,qrScanTimer=null,qrDecoderPromise=null,qrScanActive=false;
+function scanMessage(message){const el=$('#scanInfo');if(el)el.textContent=message}
+function stopQrCamera(){
+ qrScanActive=false;
+ if(qrScanTimer){clearTimeout(qrScanTimer);qrScanTimer=null}
+ if(qrStream){qrStream.getTracks().forEach(t=>t.stop());qrStream=null}
+ const video=$('#qrVideo');if(video){video.pause();video.srcObject=null}
+ const wrap=$('#cameraWrap');if(wrap)wrap.hidden=true;
+ if($('#openCamera'))$('#openCamera').hidden=false;
+ if($('#stopCamera'))$('#stopCamera').hidden=true;
+}
+async function loadQrDecoder(){
+ if(typeof window.jsQR==='function')return;
+ if(qrDecoderPromise)return qrDecoderPromise;
+ qrDecoderPromise=new Promise((resolve,reject)=>{
+  const script=document.createElement('script');script.src='https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js';script.async=true;
+  const timer=setTimeout(()=>{script.remove();reject(Error('QR decoder could not load. Check your internet connection.'))},11000);
+  script.onload=()=>{clearTimeout(timer);typeof window.jsQR==='function'?resolve():reject(Error('QR decoder unavailable'))};
+  script.onerror=()=>{clearTimeout(timer);reject(Error('QR decoder could not load. Try an internet connection or paste the code.'))};
+  document.head.appendChild(script)
+ }).catch(e=>{qrDecoderPromise=null;throw e});
+ return qrDecoderPromise
+}
+async function prepareQrDecoder(){
+ try{await loadQrDecoder();return 'jsQR'}catch(e){
+  if(typeof window.BarcodeDetector==='function'){
+   try{let formats=await BarcodeDetector.getSupportedFormats();if(formats.includes('qr_code'))return 'native'}catch{}
+  }
+  throw e
+ }
+}
+async function qrRead(canvas,mode){
+ if(mode==='native'){let detector=new BarcodeDetector({formats:['qr_code']});let result=await detector.detect(canvas);return result[0]?.rawValue||''}
+ const ctx=canvas.getContext('2d',{willReadFrequently:true});const pixels=ctx.getImageData(0,0,canvas.width,canvas.height);
+ return window.jsQR(pixels.data,pixels.width,pixels.height,{inversionAttempts:'attemptBoth'})?.data||''
+}
+function newOperationId(){
+ if(crypto.randomUUID)return crypto.randomUUID();
+ const bytes=new Uint8Array(16);crypto.getRandomValues(bytes);
+ return Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
+}
+function applyQrScan(token){
+ if(!token)return;
+ stopQrCamera();
+ const form=$('#checkForm');if(!form)return;
+ form.elements.token.value=token.trim();scanMessage('QR recognised. Checking this ticket against the selected event…');
+ form.requestSubmit()
+}
+async function startQrCamera(){
+ if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia)throw Error('Camera requires HTTPS or localhost, with camera permission enabled.');
+ scanMessage('Preparing QR scanner…');const mode=await prepareQrDecoder();
+ const stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}}});
+ if(page!=='checkin'||!$('#qrVideo')){stream.getTracks().forEach(t=>t.stop());return}
+ qrStream=stream;qrScanActive=true;
+ const video=$('#qrVideo');video.srcObject=stream;video.setAttribute('playsinline','');
+ $('#cameraWrap').hidden=false;$('#openCamera').hidden=true;$('#stopCamera').hidden=false;
+ try{await video.play()}catch(e){stopQrCamera();throw e}
+ scanMessage('Point your camera at a ticket QR code. It will check in automatically.');
+ let canvas=document.createElement('canvas');
+ const scan=async()=>{
+  if(!qrScanActive)return;
+  try{
+   if(video.readyState>=2&&video.videoWidth){
+    const width=Math.min(video.videoWidth,640),height=Math.round(video.videoHeight*width/video.videoWidth);
+    canvas.width=width;canvas.height=height;
+    canvas.getContext('2d',{willReadFrequently:true}).drawImage(video,0,0,width,height);
+    const token=await qrRead(canvas,mode);
+    if(token){applyQrScan(token);return}
+   }
+  }catch(e){scanMessage('Could not read frame: '+e.message)}
+  if(qrScanActive)qrScanTimer=setTimeout(scan,180)
+ };
+ scan()
+}
+async function scanQrFile(file){
+ scanMessage('Reading QR image…');const mode=await prepareQrDecoder();
+ const url=URL.createObjectURL(file);
+ try{
+  let image=new Image();image.src=url;await image.decode();
+  const canvas=document.createElement('canvas');const ratio=Math.min(1,1200/Math.max(image.naturalWidth,image.naturalHeight));
+  canvas.width=Math.max(1,Math.round(image.naturalWidth*ratio));canvas.height=Math.max(1,Math.round(image.naturalHeight*ratio));
+  canvas.getContext('2d',{willReadFrequently:true}).drawImage(image,0,0,canvas.width,canvas.height);
+  const token=await qrRead(canvas,mode);
+  if(!token)throw Error('No QR code detected in this image. Try a clearer photo.');
+  applyQrScan(token)
+ }finally{URL.revokeObjectURL(url)}
+}
+function renderRoster(entries,mode,counts){const root=$('#rosterView');if(!root)return;
+ const counted=counts||{confirmed:entries.filter(r=>r.status!=='checked_in').length,checked_in:entries.filter(r=>r.status==='checked_in').length};
+ root.hidden=false;root.dataset.items=JSON.stringify(entries);root.dataset.mode=mode;
+ root.innerHTML=`<div class="spread"><div><h3>${mode==='offline'?'Prepared offline roster':'Current attendee roster'}</h3><p class="help">${mode==='offline'?'Stored on this device for provisional offline admission. Only remaining confirmed tickets appear.':'Confirmed and checked-in attendees only. Contact details are intentionally hidden.'}</p></div><button class="btn tiny" type="button" id="closeRoster">Close</button></div><div class="roster-toolbar"><span class="tag">${entries.length} listed</span><span class="tag">${counted.confirmed||0} not checked in</span><span class="tag">${counted.checked_in||0} checked in</span><input id="rosterSearch" class="input" placeholder="Search attendee or ticket reference" aria-label="Search roster"></div><div id="rosterItems" class="roster-list"></div>`;
+ $('#closeRoster').onclick=()=>{root.hidden=true};$('#rosterSearch').oninput=filterRoster;filterRoster();
+}
+function filterRoster(){const root=$('#rosterView');if(!root)return;const list=JSON.parse(root.dataset.items||'[]');const query=($('#rosterSearch')?.value||'').trim().toLowerCase();const matched=list.filter(r=>(r.name+' '+r.reference).toLowerCase().includes(query));$('#rosterItems').innerHTML=matched.length?matched.map(r=>`<div class="roster-row"><span><strong>${esc(r.name)}</strong><small>${esc(r.reference)}</small></span><span class="roster-ticket">${esc(r.ticket||'Admission')}</span><span class="tag">${esc(r.status||'confirmed')}</span></div>`).join(''):'<p class="muted" style="padding:12px 0">No matching attendees.</p>'}
+async function viewLiveRoster(){if(!activeEvent)return;const root=$('#rosterView');if(root){root.hidden=false;root.innerHTML='<p class="muted">Loading live roster…</p>'}try{const x=await api('/admin/events/'+encodeURIComponent(activeEvent)+'/roster');renderRoster(x.entries,'live',x.counts)}catch(e){if(root)root.innerHTML=`<p class="error">${esc(e.message)}. To see a prepared cached roster, choose “View offline roster”.</p>`}}
+async function viewCachedRoster(){try{let r=await localGet('roster:'+auth.id+':'+activeEvent);if(!r)throw Error('No offline roster prepared on this device. Connect and choose Prepare offline roster first.');if(Date.parse(r.expires_at)<Date.now())throw Error('Offline roster expired. Reconnect and prepare a fresh one.');renderRoster(r.entries.map(x=>({name:x.name,reference:x.reference,ticket:'Offline eligible',status:'confirmed'})),'offline')}catch(e){toast(e.message,true)}}
+async function checkinPage(){let out=eventChooser('Make the room <span class="serif">count.</span>','Scan or paste a QR ticket credential. Offline scans are provisional until authenticated server reconciliation.');$('#view').innerHTML=out;wireEventSelector();if(!activeEvent)return;$('#view').insertAdjacentHTML('beforeend',`<div class="cols"><div class="panel"><h3>Ticket check-in</h3><div class="scan-tools"><button class="btn primary" id="openCamera" type="button">▣ Open camera scanner</button><button class="btn" id="stopCamera" type="button" hidden>■ Stop camera</button><label class="btn" for="qrImage" style="cursor:pointer">Upload QR image<input id="qrImage" type="file" accept="image/png,image/jpeg,image/webp,image/*" style="display:none"></label></div><div id="cameraWrap" class="qr-camerabox" hidden><video id="qrVideo" autoplay muted playsinline aria-label="Live ticket QR scanner"></video></div><p class="qr-note" id="scanInfo" role="status">Use the camera to scan a ticket, upload a QR image, or paste the credential manually.</p><form id="checkForm" class="stack"><div class="field"><label>QR credential (IC-EVENT-TICKET:…)</label><textarea class="input" name="token" rows="3" required placeholder="Scan a ticket or paste the QR content"></textarea></div><button class="btn primary" type="submit">Validate & check in</button></form><p class="help" style="margin-top:12px">When the server cannot be reached, a pre-authorised offline roster can be used.</p></div><div class="panel"><h3>Offline check-in</h3><p class="muted" style="font-size:12px">Prepare a short-lived roster on this device before losing internet. It expires after four hours. The live roster displays confirmed and checked-in attendees.</p><div class="actions" style="margin-top:18px"><button class="btn primary" id="viewRoster">View attendee roster</button><button class="btn" id="downloadRoster">Prepare offline roster</button><button class="btn" id="viewOfflineRoster">View offline roster</button><button class="btn" id="syncQueue">Sync queued scans ↗</button></div><p id="offlineStatus" class="muted" style="margin-top:15px;font-size:12px"></p></div></div><div class="panel" id="rosterView" hidden style="margin-top:15px" aria-live="polite"></div>`);
+ $('#openCamera').onclick=async()=>{try{await startQrCamera()}catch(e){stopQrCamera();scanMessage(e.message);toast(e.message,true)}};
+ $('#stopCamera').onclick=()=>{stopQrCamera();scanMessage('Camera stopped. You can restart scanning or enter a credential manually.')};
+ $('#qrImage').onchange=async ev=>{const file=ev.target.files?.[0];if(!file)return;try{await scanQrFile(file)}catch(e){scanMessage(e.message);toast(e.message,true)}finally{ev.target.value=''}};
+ $('#checkForm').onsubmit=async ev=>{ev.preventDefault();let token=ev.target.token.value.trim();if(!token)return;try{let r=await post('/admin/events/'+activeEvent+'/checkin',{token,op_id:newOperationId()});toast(`${r.result} — ${r.name||r.reference}`)}catch(err){if(err.isNetworkFailure){try{let e=await offlineScan(activeEvent,token);toast('Provisional offline scan queued: '+e.name)}catch(inner){toast(err.message+' / '+inner.message,true)}}else{toast(err.message,true)}}};
+ $('#viewRoster').onclick=viewLiveRoster;$('#viewOfflineRoster').onclick=viewCachedRoster;
+ $('#downloadRoster').onclick=async()=>{try{let x=await api('/admin/events/'+activeEvent+'/offline-roster');await localSet('roster:'+auth.id+':'+activeEvent,x);$('#offlineStatus').textContent=`Roster prepared: ${x.entries.length} confirmed tickets. Expires ${new Date(x.expires_at).toLocaleString()}.`;toast('Roster ready for offline admission checks');await viewCachedRoster()}catch(err){toast(err.message,true)}};
+ $('#syncQueue').onclick=async()=>{try{let q=await localGet('queue:'+auth.id+':'+activeEvent)||[];if(!q.length){toast('No queued scans');return}let out=await post('/admin/events/'+activeEvent+'/sync-checkin',{operations:q});await localSet('queue:'+auth.id+':'+activeEvent,[]);$('#offlineStatus').textContent=out.results.map(x=>`${x.op_id.slice(0,8)}: ${x.result}`).join(' · ');toast('Attendance queue synchronised; review any conflicts')}catch(err){toast(err.message,true)}};
+}
+const certSourceOptions=[['participant_name','Participant name (from registration)'],['event_title','Event title (automatic)'],['event_date','Event date (automatic)'],['event_time','Event time (automatic)'],['team_name','Team name (enter when creating draft)'],['round','Round / stage (enter when creating draft)'],['certificate_category','Certificate category (automatic)'],['custom','Other custom text (enter for each draft)']];
+const certFontOptions=['Helvetica','Helvetica-Bold','Helvetica-Oblique','Times-Roman','Times-Bold','Times-Italic','Courier','Courier-Bold'];
+function certFieldRow(f={}){
+ const field={key:f.key||'custom_'+Math.random().toString(36).slice(2,7),label:f.label||'Custom text',source:f.source||'custom',x:f.x??50,y:f.y??50,size:f.size??30,font:f.font||'Helvetica',color:f.color||'#142735',align:f.align||'center'};
+ return `<div class="panel certfield" style="padding:13px;box-shadow:none"><div class="cols"><div class="field"><label>Field label</label><input class="input" name="label" maxlength="80" value="${esc(field.label)}"></div><div class="field"><label>Text to insert</label><select class="input" name="source">${certSourceOptions.map(([k,l])=>`<option value="${k}" ${field.source===k?'selected':''}>${esc(l)}</option>`).join('')}</select></div></div><div class="cols" style="margin-top:9px"><div class="field"><label>Field key</label><input class="input" name="key" required pattern="[a-z][a-z0-9_]*" value="${esc(field.key)}"></div><div class="field"><label>Font & style</label><select class="input" name="font">${certFontOptions.map(x=>`<option value="${x}" ${field.font===x?'selected':''}>${x}</option>`).join('')}</select></div></div><div class="cols" style="margin-top:9px"><div class="field"><label>X position (% from left)</label><input class="input" name="x" type="number" min="2" max="98" step=".5" value="${field.x}"></div><div class="field"><label>Y position (% from top)</label><input class="input" name="y" type="number" min="2" max="98" step=".5" value="${field.y}"></div></div><div class="cols" style="margin-top:9px"><div class="field"><label>Font size</label><input class="input" name="size" type="number" min="8" max="120" value="${field.size}"></div><div class="field"><label>Colour</label><input name="color" class="input" type="color" value="${esc(field.color)}" style="height:42px"></div></div><div class="spread" style="margin-top:9px"><div class="field"><label>Text alignment</label><select name="align" class="input">${['center','left','right'].map(x=>`<option ${field.align===x?'selected':''}>${x}</option>`).join('')}</select></div><button type="button" class="btn tiny danger cert-remove-field">Remove field</button></div></div>`;
+}
+async function certificatesPage(){
+ $('#view').innerHTML=eventChooser('Proof of <span class="serif">participation.</span>','Design custom multi-field certificates, review drafts, then approve and email secure PDF access.');
+ wireEventSelector();if(!activeEvent)return;
+ try{
+  const result=await api('/admin/events/'+encodeURIComponent(activeEvent)+'/certificates');
+  let fields=result.fields||[];
+  const customFields=()=>fields.filter(f=>['team_name','round','custom'].includes(f.source));
+  const entryHTML=()=>customFields().map(f=>`<div class="field"><label>${esc(f.label)} <small>(on this certificate)</small></label><input class="input" name="value_${esc(f.key)}" placeholder="Enter ${esc(f.label.toLowerCase())}" maxlength="300"></div>`).join('');
+  $('#view').insertAdjacentHTML('beforeend',`<div class="cols">
+   <div class="panel"><h3>1. Upload certificate artwork</h3><p class="muted" style="font-size:12px">${result.template?`Current: ${esc(result.template.filename)}`:'No template uploaded yet'} · One-page PDF, PNG or JPG.</p>
+   <form id="templateForm" class="stack" style="margin-top:12px"><div class="field"><label>Upload / replace design (max 8 MB)</label><input class="input" type="file" name="file" accept="image/png,image/jpeg,application/pdf" required></div><input type="hidden" name="name_y" value="52"><button class="btn primary">Upload artwork</button></form>
+   ${result.template?`<p class="help" style="margin-top:10px">Existing issued certificates are retained in immutable PDF archives when the design changes.</p>`:''}</div>
+   <div class="panel"><h3>3. Generate personalised draft</h3><p class="muted" style="font-size:12px">Enter a checked-in attendee's reference and certificate category. Add team, round, or custom text if configured.</p>
+   <form id="draftForm" class="stack" style="margin-top:12px"><div class="field"><label>Registration reference</label><input class="input" name="reference" placeholder="IC-…" required></div><div class="field"><label>Certificate category</label><input class="input" name="kind" value="Participation" required maxlength="50"></div><div id="certificateCustomEntries">${entryHTML()}</div><button class="btn primary">Generate draft PDF</button></form></div>
+  </div>
+  <div class="panel" style="margin-top:15px"><div class="spread"><div><h3>2. Design text fields</h3><p class="help">Add as many text fields as required—date, time, team, round, participant name and more. Adjust position, font, size, alignment and colour.</p></div><div class="row"><button class="btn" type="button" id="addCertificateField">+ Add text field</button><button class="btn primary" type="button" id="saveCertificateLayout">Save text layout</button></div></div>
+  <div class="cols" style="align-items:start;margin-top:14px"><div id="certificateFields" class="stack" style="max-height:610px;overflow:auto;padding-right:4px"></div><div><p class="eyebrow">LIVE DESIGN PREVIEW</p><p class="help" style="margin:7px 0">This preview approximates final text placement. Open a generated PDF to confirm the result.</p>
+  <div id="certificatePreview" style="position:relative;width:100%;aspect-ratio:1.414;background:white;border:1px solid var(--line);border-radius:9px;overflow:hidden;margin-top:12px;background-size:100% 100%;background-repeat:no-repeat"></div>
+  </div></div></div>
+  <div class="panel" style="margin-top:15px"><h3>Drafts & issued certificates</h3><p class="help" style="margin-bottom:10px">Drafts can be deleted. Issued certificates must be revoked to preserve public verification history.</p>
+  <div class="tbl-wrap">${result.certificates.length?`<table class="tbl"><thead><tr><th>Participant</th><th>Category</th><th>Status</th><th>Actions</th></tr></thead><tbody>${result.certificates.map(c=>`<tr><td><strong>${esc(c.name)}</strong><br><small class="muted">${esc(c.code)}</small></td><td>${esc(c.kind)}</td><td><span class="tag">${esc(c.status)}</span></td><td><div class="actions"><a target="_blank" rel="noopener" class="btn tiny" href="/api/admin/certificates/${encodeURIComponent(c.code)}/preview">View PDF</a>${c.status==='draft'?`<button class="btn tiny primary" data-issue="${esc(c.code)}">Approve & issue</button><button class="btn tiny danger" data-delete-cert="${esc(c.code)}">Delete draft</button>`:c.status==='issued'?`<button class="btn tiny danger" data-revoke="${esc(c.code)}">Revoke</button>`:''}</div></td></tr>`).join('')}</tbody></table>`:'<div class="empty">No certificates generated yet.</div>'}</div></div>`);
+  const fieldContainer=$('#certificateFields'),preview=$('#certificatePreview');
+  if(result.template)preview.style.backgroundImage='url("/api/admin/events/'+encodeURIComponent(activeEvent)+'/certificate-template/preview?rnd='+Date.now()+'")';
+  function collect(){return [...fieldContainer.querySelectorAll('.certfield')].map(el=>Object.fromEntries([...el.querySelectorAll('[name]')].map(i=>[i.name,['x','y','size'].includes(i.name)?Number(i.value):i.value])))}
+  function refreshPreview(){
+   const f=collect();
+   preview.innerHTML=f.map(v=>{
+    const sample=({participant_name:'Participant Name',event_title:events.find(x=>x.slug===activeEvent)?.title||'Event title',event_date:'20 November 2026',event_time:'1:30 PM IST',team_name:'Team name',round:'Final round',certificate_category:'Participation'})[v.source]||v.label;
+    const alignment=v.align==='right'?'translateX(-100%)':v.align==='center'?'translateX(-50%)':'translateX(0)';
+    const font=v.font.startsWith('Times')?'Georgia,serif':v.font.startsWith('Courier')?'monospace':'Arial,sans-serif';
+    return `<span style="position:absolute;left:${Math.max(2,Math.min(98,v.x))}%;top:${Math.max(2,Math.min(98,v.y))}%;transform:${alignment} translateY(-50%);font-family:${font};font-size:clamp(8px,${Math.min(30,Math.max(8,v.size*.38))}px,3vw);font-weight:${v.font.includes('Bold')?700:400};font-style:${v.font.includes('Italic')||v.font.includes('Oblique')?'italic':'normal'};white-space:nowrap;color:${/^#[0-9a-f]{6}$/i.test(v.color)?v.color:'#142735'};max-width:90%;overflow:hidden">${esc(sample)}</span>`
+   }).join('');
+   // Update the per-certificate fields visible in the draft form.
+   const dynamic=f.filter(v=>['team_name','round','custom'].includes(v.source));
+   const existing=Object.fromEntries([...$('#certificateCustomEntries').querySelectorAll('[name]')].map(i=>[i.name,i.value]));
+   $('#certificateCustomEntries').innerHTML=dynamic.map(v=>`<div class="field" style="margin-top:10px"><label>${esc(v.label)} <small>(per certificate)</small></label><input class="input" name="value_${esc(v.key)}" maxlength="300" value="${esc(existing['value_'+v.key]||'')}"></div>`).join('');
+  }
+  function renderFields(){fieldContainer.innerHTML=fields.map(certFieldRow).join('');fieldContainer.querySelectorAll('input,select').forEach(input=>input.addEventListener('input',refreshPreview));fieldContainer.querySelectorAll('select').forEach(input=>input.addEventListener('change',refreshPreview));fieldContainer.querySelectorAll('.cert-remove-field').forEach(b=>b.onclick=()=>{if(fieldContainer.children.length<=1){toast('Keep at least one text field',true);return}b.closest('.certfield').remove();refreshPreview()});refreshPreview()}
+  renderFields();
+  $('#addCertificateField').onclick=()=>{if(fieldContainer.children.length>=18){toast('Maximum 18 fields per certificate',true);return}fields=collect();fields.push({key:'custom_'+Math.random().toString(36).slice(2,7),label:'New text',source:'custom',x:50,y:50,size:26,font:'Helvetica',color:'#142735',align:'center'});renderFields();fieldContainer.scrollTop=fieldContainer.scrollHeight};
+  $('#saveCertificateLayout').onclick=async()=>{try{const response=await put('/admin/events/'+encodeURIComponent(activeEvent)+'/certificate-fields',{fields:collect()});fields=response.fields;toast('Certificate text layout saved');renderFields()}catch(err){toast(err.message,true)}};
+  $('#templateForm').onsubmit=async ev=>{ev.preventDefault();try{await api('/admin/events/'+encodeURIComponent(activeEvent)+'/certificate-template',{method:'POST',body:new FormData(ev.target)});toast('Certificate artwork saved');certificatesPage()}catch(err){toast(err.message,true)}};
+  $('#draftForm').onsubmit=async ev=>{ev.preventDefault();const form=ev.target;const values=Object.fromEntries([...form.querySelectorAll('[name^=value_]')].map(el=>[el.name.slice(6),el.value]));try{await post('/admin/events/'+encodeURIComponent(activeEvent)+'/certificates/draft',{reference:form.elements.reference.value.trim(),kind:form.elements.kind.value.trim(),values});toast('Certificate draft generated');certificatesPage()}catch(err){toast(err.message,true)}};
+  document.querySelectorAll('[data-issue]').forEach(b=>b.onclick=async()=>{if(!confirm('Approve this certificate and queue a secure email link?'))return;try{await post('/admin/certificates/'+encodeURIComponent(b.dataset.issue)+'/issue',{});toast('Certificate issued; email queued');certificatesPage()}catch(err){toast(err.message,true)}});
+  document.querySelectorAll('[data-revoke]').forEach(b=>b.onclick=async()=>{if(!confirm('Revoke this issued certificate? Its verification will no longer be valid.'))return;try{await post('/admin/certificates/'+encodeURIComponent(b.dataset.revoke)+'/revoke',{});toast('Certificate revoked');certificatesPage()}catch(err){toast(err.message,true)}});
+  document.querySelectorAll('[data-delete-cert]').forEach(b=>b.onclick=async()=>{if(!confirm('Delete this unissued draft certificate? This cannot be undone.'))return;try{await del('/admin/certificates/'+encodeURIComponent(b.dataset.deleteCert));toast('Draft deleted');certificatesPage()}catch(err){toast(err.message,true)}});
+ }catch(err){toast(err.message,true)}
+}
+async function financePage(){let out=eventChooser('Every transaction, <span class="serif">accounted for.</span>','Only finance-authorised members can verify manual payments and handle financial controls.');$('#view').innerHTML=out;wireEventSelector();if(!activeEvent)return;try{let rows=await api('/admin/events/'+activeEvent+'/finance');$('#view').insertAdjacentHTML('beforeend',`<div class="panel tbl-wrap">${rows.length?`<table class="tbl"><thead><tr><th>Participant</th><th>Amount</th><th>Status</th><th>Actions</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.name)}<br><small>${esc(r.reference)}</small></td><td>₹${(r.amount_paise/100).toFixed(2)}</td><td><span class="tag">${esc(r.status)}</span></td><td><div class="actions">${r.status==='pending_payment'?`<button class="btn tiny primary" data-finance="${esc(r.reference)}">Verify manual</button>`:''}${['confirmed','waitlisted','pending_payment'].includes(r.status)?`<button class="btn tiny danger" data-cancel="${esc(r.reference)}">Cancel</button>`:''}</div></td></tr>`).join('')}</tbody></table>`:'<div class="empty">No payment records yet.</div>'}</div>`);document.querySelectorAll('[data-finance]').forEach(b=>b.onclick=()=>financeAction(b.dataset.finance,'confirm_manual'));document.querySelectorAll('[data-cancel]').forEach(b=>b.onclick=()=>financeAction(b.dataset.cancel,'cancel'))}catch(e){toast(e.message,true)}}
+async function financeAction(reference,action){const reason=action==='cancel'?prompt('Enter cancellation reason:'):'';if(action==='cancel'&&!reason?.trim())return;if(!confirm(action==='confirm_manual'?'Confirm manual payment has been received?':'Cancel this registration?'))return;try{await post('/admin/events/'+activeEvent+'/finance/action',{reference,action,reason:reason||''});toast('Registration updated');financePage()}catch(e){toast(e.message,true)}}
+async function peoplePage(){try{people=await api('/admin/people')}catch(e){toast(e.message,true);return};let canModify=can('permissions.manage');$('#view').innerHTML=title('SUPER ADMIN / PEOPLE','Power in the <span class="serif">right hands.</span>','Manage individual members, multiple roles, scopes, and immediate Allow/Deny overrides. Permission changes revoke their active sessions.')+`<div class="spread" style="margin-bottom:16px"><span class="muted">${people.length} staff account(s)</span>${canModify?'<button class="btn" id="newRole">+ Create custom role</button>':''}<button class="btn primary" id="newStaff">+ Add staff account</button></div><div class="cols people-columns"><div class="panel"><h3>People</h3><input id="searchPeople" class="input" placeholder="Search name or email" style="margin:10px 0 15px"><div id="peopleList" class="stack" style="gap:7px"></div></div><div class="panel" id="personDetail">${people.length?'<p class="muted">Select a person to review access.</p>':'<p class="muted">No staff accounts exist yet.</p>'}</div></div>${canModify?`<div class="panel" id="roleTemplates" style="margin-top:16px"><div class="spread"><h3>Role templates</h3><span class="muted" style="font-size:11px">Roles define default permissions. Individual Allow / Deny overrides still apply.</span></div><div id="rolesList"></div></div>`:''}`;$('#newStaff').onclick=newStaff;if($('#newRole'))$('#newRole').onclick=()=>roleModal();$('#searchPeople').oninput=renderPeopleList;renderPeopleList();if(activePerson){renderPerson()}renderRoleTemplates()}
+function prettyRole(role){return auth?.role_definitions?.find(x=>x.key===role)?.label||role.replace(/_/g,' ')}
+function renderRoleTemplates(){const dest=$('#rolesList');if(!dest)return;const roles=auth?.role_definitions||[];
+ dest.innerHTML=roles.map(r=>`<div class="role-card"><div><strong>${esc(r.label)}</strong> <span class="tag">${r.built_in?'Built in':'Custom'}</span><p class="help">${esc(r.description||'')}${r.description?' · ':''}${r.permissions.length} permission(s)</p></div><div class="actions">${r.built_in?'':`<button class="btn tiny" data-edit-template="${esc(r.key)}">Edit</button><button class="btn tiny danger" data-del-template="${esc(r.key)}">Delete</button>`}</div></div>`).join('');
+ document.querySelectorAll('[data-edit-template]').forEach(b=>b.onclick=()=>roleModal(roles.find(r=>r.key===b.dataset.editTemplate)));
+ document.querySelectorAll('[data-del-template]').forEach(b=>b.onclick=async()=>{if(!confirm('Delete this custom role? It must be unassigned first.'))return;try{await del('/admin/role-templates/'+encodeURIComponent(b.dataset.delTemplate));auth=await api('/admin/me');csrf=auth.csrf;await peoplePage();toast('Role deleted')}catch(e){toast(e.message,true)}});
+}
+function roleModal(existing=null){const caps=Object.entries(auth?.capabilities||{});
+ const html=`<div class="modal-mask" id="roleModal"><div class="modal"><button class="btn tiny close" type="button" id="closeRole">×</button><span class="eyebrow">SUPER ADMIN / ROLE BUILDER</span><h2>${existing?'Edit custom role':'Create a custom role'}</h2><p class="muted" style="margin-bottom:13px">Choose a role name and its default permissions. Assign the role to staff afterward, with a society, division or event scope.</p><form class="stack" id="roleForm"><div class="cols"><div class="field"><label>Role name</label><input class="input" name="name" maxlength="80" required minlength="3" value="${esc(existing?.label||'')}" placeholder="e.g. Workshop Coordinator" ${existing?'readonly':''}></div><div class="field"><label>Description (optional)</label><input class="input" name="description" maxlength="250" value="${esc(existing?.description||'')}" placeholder="What this role does"></div></div><div class="spread"><h3 style="margin-top:10px">Allowed permissions</h3><div class="actions"><button class="btn tiny" type="button" id="selectAllCaps">Select all</button><button class="btn tiny" type="button" id="clearAllCaps">Clear</button></div></div><div class="role-permissions">${caps.map(([key,title])=>`<label class="role-choice"><input type="checkbox" name="permission" value="${esc(key)}" ${existing?.permissions?.includes(key)?'checked':''}><span>${esc(title)}<small>${esc(key)}</small></span></label>`).join('')}</div><div class="formfoot"><button class="btn" id="cancelRole" type="button">Cancel</button><button class="btn primary" type="submit">${existing?'Save role permissions':'Create role'}</button></div></form></div></div>`;
+ document.body.insertAdjacentHTML('beforeend',html);const close=()=>$('#roleModal')?.remove();$('#closeRole').onclick=close;$('#cancelRole').onclick=close;
+ $('#selectAllCaps').onclick=()=>document.querySelectorAll('#roleForm [name=permission]').forEach(x=>x.checked=true);
+ $('#clearAllCaps').onclick=()=>document.querySelectorAll('#roleForm [name=permission]').forEach(x=>x.checked=false);
+ $('#roleForm').onsubmit=async ev=>{ev.preventDefault();const f=ev.target;const data={name:f.elements.name.value,description:f.elements.description.value,permissions:[...f.querySelectorAll('[name=permission]:checked')].map(x=>x.value)};
+ try{if(existing)await put('/admin/role-templates/'+encodeURIComponent(existing.key),data);else await post('/admin/role-templates',data);close();auth=await api('/admin/me');csrf=auth.csrf;await peoplePage();toast(existing?'Role updated; affected sessions revoked':'Custom role created. You can now assign it to staff.')}catch(e){toast(e.message,true)}};
+}
+function renderPeopleList(){let q=($('#searchPeople')?.value||'').toLowerCase();$('#peopleList').innerHTML=people.filter(x=>(x.name+' '+x.email).toLowerCase().includes(q)).map(p=>`<button class="btn" style="justify-content:space-between;border-radius:11px;width:100%;text-align:left;background:${activePerson===p.id?'var(--soft)':'transparent'}" data-person="${p.id}"><span>${esc(p.name)}<br><span class="muted" style="font-size:10px">${esc(p.email)}</span></span><span class="tag">${p.active?'Active':'Suspended'}</span></button>`).join('');document.querySelectorAll('[data-person]').forEach(b=>b.onclick=()=>{activePerson=b.dataset.person;renderPeopleList();renderPerson()})}
+function roleText(r){return `<div class="row" style="margin-bottom:6px"><span class="tag">${esc(prettyRole(r.role))} · ${esc(r.scope_kind)}:${esc(r.scope_id)}</span><button class="btn tiny danger" data-delete-role="${r.id}">×</button></div>`}
+function renderPerson(){let p=people.find(x=>x.id===activePerson);if(!p)return;let caps=auth.capabilities||{};$('#personDetail').innerHTML=`<div class="spread"><div><div class="eyebrow">MEMBER ACCESS</div><h3 style="font-size:23px;margin-top:8px">${esc(p.name)}</h3><p class="muted">${esc(p.email)}</p></div><span class="tag">${p.active?'Active':'Suspended'}</span></div><hr class="sep"><h3>Assigned roles</h3><div style="margin:12px 0">${p.roles.map(roleText).join('')||'<p class="muted">No roles assigned</p>'}</div><div class="cols"><div class="field"><label>Role</label><select id="grantRole" class="input">${(auth.role_options||[]).map(r=>`<option value="${esc(r)}">${esc(prettyRole(r))}</option>`).join('')}</select></div><div class="field"><label>Scope</label><select class="input" id="grantScope"><option value="society">Entire society</option><option value="division">Division</option><option value="event">Event</option></select></div><div class="field"><label>Scope ID (division code / event slug)</label><input class="input" id="grantScopeId" placeholder="* for society" value="*"></div><div class="field"><label>Expiry (optional)</label><input class="input" type="datetime-local" id="grantExpiry"></div></div><div class="actions" style="margin-top:12px"><button class="btn" id="addRole">Assign role</button><button class="btn danger" id="toggleActive">${p.active?'Suspend member':'Reactivate member'}</button></div><hr class="sep"><h3>Individual permission overrides</h3><p class="help">Inherit role permission, explicitly Allow, or explicitly Deny. Super Admin changes apply immediately online.</p><div class="scopefields" style="margin:14px 0"><div class="field"><label>Override scope</label><select class="input" id="overScope"><option value="society">Entire society</option><option value="division">Division</option><option value="event">Event</option></select></div><div class="field"><label>Scope ID</label><input class="input" id="overScopeId" value="*" placeholder="* / event slug / division"></div></div><div id="caplist">${Object.entries(caps).map(([key,label])=>{let current=p.overrides.find(x=>x.capability===key&&x.scope_kind==='society'&&x.scope_id==='*')?.state||'inherit';return `<div class="caprow"><label>${esc(label)}<small>${esc(key)}</small></label><select data-cap="${esc(key)}" class="input" aria-label="Permission: ${esc(label)}"><option value="inherit" ${current==='inherit'?'selected':''}>Inherit</option><option value="allow" ${current==='allow'?'selected':''}>Allow</option><option value="deny" ${current==='deny'?'selected':''}>Deny</option></select></div>`}).join('')}</div><div class="warn" style="margin-top:16px">High-risk permission grants also apply immediately. All changes are audited; affected sessions are revoked. Offline roster grants expire separately.</div>`;
+ document.querySelectorAll('[data-delete-role]').forEach(b=>b.onclick=async()=>{if(!confirm('Revoke this role immediately?'))return;try{await del('/admin/people/'+p.id+'/roles/'+b.dataset.deleteRole);await peoplePage();toast('Role revoked')}catch(e){toast(e.message,true)}});
+ $('#addRole').onclick=async()=>{try{await post('/admin/people/'+p.id+'/roles',{role:$('#grantRole').value,scope_kind:$('#grantScope').value,scope_id:$('#grantScope').value==='society'?'*':$('#grantScopeId').value,expires_at:$('#grantExpiry').value||null});await peoplePage();toast('Role granted immediately')}catch(e){toast(e.message,true)}};
+ $('#toggleActive').onclick=async()=>{if(!confirm('Change this account status?'))return;try{await post('/admin/people/'+p.id+'/active?active='+(!p.active),{});await peoplePage();toast('Account updated')}catch(e){toast(e.message,true)}};
+ const updateOverrides=()=>{let kind=$('#overScope').value,ident=kind==='society'?'*':$('#overScopeId').value;document.querySelectorAll('[data-cap]').forEach(sel=>{sel.disabled=false;sel.value=p.overrides.find(x=>x.capability===sel.dataset.cap&&x.scope_kind===kind&&x.scope_id===ident)?.state||'inherit'})};$('#overScope').onchange=updateOverrides;$('#overScopeId').oninput=updateOverrides;
+ document.querySelectorAll('[data-cap]').forEach(sel=>sel.onchange=async()=>{try{let kind=$('#overScope').value,id=kind==='society'?'*':$('#overScopeId').value;if(!id)throw Error('Specify a division or event scope');await put('/admin/people/'+p.id+'/permissions',{capability:sel.dataset.cap,state:sel.value,scope_kind:kind,scope_id:id});let person=people.find(x=>x.id===p.id);person.overrides=person.overrides.filter(x=>!(x.capability===sel.dataset.cap&&x.scope_kind===kind&&x.scope_id===id));if(sel.value!=='inherit')person.overrides.push({capability:sel.dataset.cap,state:sel.value,scope_kind:kind,scope_id:id});toast('Permission applied immediately; existing sessions revoked')}catch(e){toast(e.message,true)}})
+}
+function newStaff(){let html=`<div class="modal-mask"><div class="modal"><button class="btn tiny close" id="dismiss">×</button><span class="eyebrow">STAFF ACCESS</span><h2>Create an individual staff account</h2><p class="muted" style="margin-bottom:20px">Each staff account requires a unique password and a TOTP authenticator. The QR provisioning address is displayed once.</p><form id="staffForm" class="stack"><div class="cols"><div class="field"><label>Full name</label><input class="input" name="name" required></div><div class="field"><label>Official email address</label><input class="input" name="email" type="email" required></div><div class="field"><label>Temporary password (12+ characters)</label><input class="input" type="password" name="password" minlength="12" required></div><div class="field"><label>Initial role</label><select class="input" name="role">${(auth.role_options||[]).map(r=>`<option value="${esc(r)}">${esc(prettyRole(r))}</option>`).join('')}</select></div></div><button class="btn primary">Create account & view authenticator setup</button></form><div id="newStaffInfo"></div></div></div>`;document.body.insertAdjacentHTML('beforeend',html);$('#dismiss').onclick=()=>$('.modal-mask')?.remove();$('#staffForm').onsubmit=async ev=>{ev.preventDefault();try{let result=await post('/admin/people',Object.fromEntries(new FormData(ev.target)));$('#newStaffInfo').innerHTML=`<div class="success" style="margin-top:16px"><strong>Staff account created.</strong><p style="margin-top:8px">Ask the staff member to add this URI to their authenticator app:</p><pre>${esc(result.totp_uri)}</pre><p>Provisioning is shown only once. Share it privately; never publish it.</p></div>`;ev.target.remove();people=await api('/admin/people');toast('Staff created')}catch(e){toast(e.message,true)}}}
+async function auditPage(){try{let rows=await api('/admin/audit'),mail=await api('/admin/notifications');$('#view').innerHTML=title('AUDIT / DELIVERY','Every important <span class="serif">action.</span>','Permission changes, publication decisions, registrations, attendance and outbound email status.')+`<div class="panel tbl-wrap"><h3>Recent audit records</h3>${rows.length?`<table class="tbl"><thead><tr><th>Time</th><th>Action</th><th>Entity</th><th>Details</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.at.replace('T',' ').slice(0,19))}</td><td>${esc(r.action)}</td><td>${esc(r.entity)}</td><td>${esc(r.detail.slice(0,120))}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">No audit records yet.</div>'}</div><div class="panel tbl-wrap" style="margin-top:15px"><h3>Outgoing notification queue</h3>${mail.length?`<table class="tbl"><thead><tr><th>Recipient</th><th>Subject</th><th>Status</th><th>Attempts</th></tr></thead><tbody>${mail.map(m=>`<tr><td>${esc(m.to)}</td><td>${esc(m.subject)}</td><td><span class="tag">${esc(m.status)}</span></td><td>${m.attempts}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">No email notifications queued.</div>'}</div>`}catch(e){toast(e.message,true)}}
+// Unified website content workspace; all mutations go through existing CSRF-protected API.
+const siteFields={
+ project:[['title','Project name'],['category','Category'],['status','Project stage'],['division','Division'],['description','Description','textarea'],['contributors','Contributors'],['url','Project link (HTTPS)'],['image_url','Cover image URL'],['display_order','Display order','number']],
+ leadership:[['name','Full name'],['position','Position / role'],['degree','Degree or affiliation'],['photo_url','Portrait image URL'],['profile_url','Profile link (HTTPS)'],['display_order','Display order','number']],
+ faculty:[['name','Full name'],['position','Faculty title'],['degree','Affiliation'],['photo_url','Portrait image URL'],['profile_url','Profile link (HTTPS)'],['display_order','Display order','number']],
+ social:[['title','Post title'],['platform','Platform','platform'],['url','Post URL'],['date','Post date'],['caption','Short description','textarea'],['image_url','Post cover image URL'],['display_order','Display order','number']],
+ stat:[['label','Metric label'],['value','Display number / value'],['description','Description'],['display_order','Display order','number']],
+ settings:[['key','Website setting','setting'],['value','Content / URL','textarea'],['display_order','Display order','number']]
+};
+const siteLabels={project:'Projects',leadership:'Leadership',faculty:'Faculty',social:'Instagram / LinkedIn',stat:'Statistics',settings:'Page text & links'};
+let siteKind='project',siteItems=[],siteActive='',siteDraft=null;
+function siteSlug(s){return String(s||'').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,135)||'new-item'}
+const siteVisible=()=>siteItems.find(x=>x.id===siteActive);
+async function siteLoad(){siteItems=await api('/admin/site/items?kind='+encodeURIComponent(siteKind))}
+async function websitePage(){
+ $('#view').innerHTML=title('WEBSITE / CONTENT','Keep the Circuit <span class="serif">current.</span>','Projects, people, faculty, numbers and social updates — all managed here. Draft edits do not affect the public site until you publish.')+
+ `<div class="panel" style="margin-bottom:14px"><div class="row" style="flex-wrap:wrap;gap:7px">${Object.entries(siteLabels).map(([key,label])=>`<button class="btn tiny ${siteKind===key?'primary':''}" data-sitekind="${key}">${esc(label)}</button>`).join('')}</div><div class="row" style="flex-wrap:wrap;gap:9px;margin-top:14px"><button class="btn primary" id="siteNew">+ New ${esc(siteLabels[siteKind])} entry</button><button class="btn" id="siteImport">Import existing homepage profiles & projects</button><a class="btn" href="/#${siteKind==='project'?'projects':siteKind==='social'?'social':siteKind==='leadership'?'members':siteKind==='faculty'?'faculty':'about'}" target="_blank">Preview website ↗</a></div><p class="help" style="margin-top:12px">Import is safe to repeat: it skips sections already managed. Your current homepage is kept until you publish content.</p></div><div id="siteList" class="panel">Loading content…</div><div id="siteEditor"></div>`;
+ document.querySelectorAll('[data-sitekind]').forEach(btn=>btn.onclick=()=>{siteKind=btn.dataset.sitekind;siteActive='';siteDraft=null;websitePage()});
+ $('#siteNew').onclick=()=>{siteActive='';siteDraft=null;siteEditor()};
+ $('#siteImport').onclick=async()=>{if(!confirm('Import the current real profiles and projects from the homepage into the CMS? Existing managed sections will not be overwritten.'))return;try{const result=await post('/admin/site/import-homepage',{});toast('Imported: '+Object.entries(result.imported).map(([k,n])=>k+': '+n).join(', '));await websitePage()}catch(e){toast(e.message,true)}};
+ try{await siteLoad();siteList();if(siteActive&&siteVisible())siteEditor(siteVisible());}catch(e){$('#siteList').textContent=e.message;toast(e.message,true)}
+}
+function siteList(){
+ const target=$('#siteList');if(!target)return;
+ target.innerHTML=`<div class="spread"><h3 style="margin:0">${esc(siteLabels[siteKind])}</h3><span class="muted">${siteItems.length} entries · ${siteItems.filter(x=>x.status==='published').length} published</span></div>`+
+ (siteItems.length?`<div class="tbl-wrap" style="margin-top:12px"><table class="tbl"><thead><tr><th>Content</th><th>Publication</th><th>Action</th></tr></thead><tbody>`+siteItems.map(item=>{
+  const d=item.draft||{};let nm=d.name||d.title||d.label||d.key||item.slug;
+  return `<tr><td><strong>${esc(nm)}</strong><br><small class="muted">${esc(item.slug)}</small></td><td><span class="tag">${esc(item.status)}</span></td><td><button class="btn tiny" data-siteedit="${esc(item.id)}">Edit / publish</button></td></tr>`;
+ }).join('')+'</tbody></table></div>':'<p class="help" style="margin:13px 0 0">No managed entries yet. Import what is already on your website or create a new item.</p>');
+ target.querySelectorAll('[data-siteedit]').forEach(b=>b.onclick=()=>{siteActive=b.dataset.siteedit;siteDraft=null;siteEditor(siteVisible())});
+}
+function siteEditor(item){
+ const d={...(item?.draft||{})};siteDraft=d;
+ const fields=siteFields[siteKind];
+ const edit=!!item;
+ $('#siteEditor').innerHTML=`<div class="panel" style="margin-top:14px"><div class="spread"><div><span class="eyebrow">${edit?'EDIT ENTRY':'NEW CONTENT'}</span><h3 style="margin-top:8px">${esc(siteLabels[siteKind])}</h3></div><button class="btn tiny" id="siteClose">Close editor</button></div>
+ <form id="siteForm" class="stack" style="margin-top:18px"><div class="field"><label>Public identifier (slug)</label><input class="input" id="siteSlug" name="slug" ${edit?'readonly':''} value="${esc(item?.slug||'')}" placeholder="short-unique-name" required pattern="[a-z0-9]+(-[a-z0-9]+)*"><small class="help">Lowercase letters and hyphens. Fixed after creation.</small></div>
+ <div class="cols" style="align-items:start;gap:12px"></div>
+ <div class="actions" style="flex-wrap:wrap;margin-top:14px"><button type="submit" class="btn primary">${edit?'Save draft changes':'Create draft'}</button>${edit?`<button type="button" class="btn" id="sitePublish">Publish to main website</button><button type="button" class="btn" id="siteArchive">Remove from public site</button>${item.status==='draft'?'<button type="button" class="btn danger" id="siteDelete">Delete draft</button>':''}`:''}</div>
+ <p class="help" style="margin-top:10px">Only published content is public. Previously published text remains visible while you edit the draft.</p></form></div>`;
+ // Build the field grid explicitly (the top-level renderer is kept in one place).
+ const cols=$('#siteForm .cols');cols.innerHTML=`<div class="stack">${fields.slice(0,Math.ceil(fields.length/2)).map(renderSiteField).join('')}</div><div class="stack">${fields.slice(Math.ceil(fields.length/2)).map(renderSiteField).join('')}</div>`;
+ function renderSiteField([key,label,type]){
+  const val=d[key]??(type==='number'?0:'');let input;
+  if(type==='textarea')input=`<textarea class="input" name="${key}" rows="3">${esc(val)}</textarea>`;
+  else if(type==='platform')input=`<select class="input" name="${key}"><option value="instagram" ${val==='instagram'?'selected':''}>Instagram</option><option value="linkedin" ${val==='linkedin'?'selected':''}>LinkedIn</option></select>`;
+  else if(type==='setting')input=`<select class="input" name="${key}">${['about_lead','about_support','leadership_intro','faculty_intro','projects_intro','social_intro','instagram_url','linkedin_url'].map(x=>`<option value="${x}" ${val===x?'selected':''}>${x.replaceAll('_',' ')}</option>`).join('')}</select>`;
+  else input=`<input class="input" name="${key}" type="${type==='number'?'number':'text'}" ${type==='number'?'min="0" max="999"':''} value="${esc(val)}">`;
+  const photo=['image_url','photo_url'].includes(key);
+  return `<div class="field"><label>${esc(label)}</label>${input}${photo?`<div class="row" style="gap:8px;margin-top:7px;align-items:center;flex-wrap:wrap"><input type="file" class="input" accept="image/png,image/jpeg,image/webp" data-sitefile="${key}" style="max-width:310px"><button class="btn tiny" type="button" data-siteupload="${key}">Upload image</button></div>${val?`<img src="${esc(val)}" alt="Current image" style="max-width:170px;max-height:130px;object-fit:cover;margin-top:7px;border-radius:8px" loading="lazy">`:''}`:''}</div>`;
+ }
+ $('#siteClose').onclick=()=>{$('#siteEditor').innerHTML='';siteActive=''};
+ if(!edit){const nameField=$('#siteForm [name="title"]')||$('#siteForm [name="name"]')||$('#siteForm [name="label"]');nameField?.addEventListener('input',()=>{$('#siteSlug').value=siteSlug(nameField.value)})}
+ document.querySelectorAll('[data-siteupload]').forEach(b=>b.onclick=async()=>{
+  const key=b.dataset.siteupload;const file=$(`#siteForm [data-sitefile="${key}"]`)?.files[0];if(!file)return toast('Select an image first',true);
+  const body=new FormData();body.append('file',file);
+  try{const result=await api('/admin/site/media',{method:'POST',body});$(`#siteForm [name="${key}"]`).value=result.url;toast('Image uploaded — save the draft to keep it')}catch(e){toast(e.message,true)}
+ });
+ $('#siteForm').onsubmit=async ev=>{ev.preventDefault();try{
+  const raw=Object.fromEntries(new FormData(ev.target));delete raw.slug;
+  const payload={kind:siteKind,slug:ev.target.elements.slug.value.trim(),data:raw};
+  const saved=item?await put('/admin/site/items/'+item.id,payload):await post('/admin/site/items',payload);
+  siteActive=saved.id;toast('Draft saved. Publish when ready.');await websitePage();
+ }catch(e){toast(e.message,true)}};
+ if(!edit)return;
+ $('#sitePublish').onclick=async()=>{if(!confirm('Publish this entry to the public website now? Save draft edits first.'))return;try{await post('/admin/site/items/'+item.id+'/publish',{});toast('Published to main website');await websitePage()}catch(e){toast(e.message,true)}};
+ $('#siteArchive').onclick=async()=>{if(!confirm('Hide this entry from the public website? The record will remain editable.'))return;try{await post('/admin/site/items/'+item.id+'/archive',{});toast('Entry archived');await websitePage()}catch(e){toast(e.message,true)}};
+ if($('#siteDelete'))$('#siteDelete').onclick=async()=>{if(!confirm('Delete this unissued draft?'))return;try{await del('/admin/site/items/'+item.id);siteActive='';toast('Draft deleted');await websitePage()}catch(e){toast(e.message,true)}};
+}
+
+theme();api('/admin/me').then(x=>{auth=x;bootstrap()}).catch(()=>loginScreen());
+})();
+</script></body></html>

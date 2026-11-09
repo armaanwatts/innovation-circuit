@@ -1,0 +1,41 @@
+services:
+  - type: web
+    name: innovation-circuit
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.lock.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1 --proxy-headers
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: APP_ENV
+        value: production
+      - key: EMAIL_BACKEND
+        value: resend
+      - key: STORAGE_BACKEND
+        value: cloudinary
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: AUTO_DRAIN_OUTBOX
+        value: "true"
+      - key: DATABASE_URL
+        sync: false
+      - key: APP_SECRET
+        sync: false
+      - key: JOB_SECRET
+        sync: false
+      - key: PUBLIC_BASE_URL
+        value: ""
+      - key: CLOUDINARY_URL
+        sync: false
+      - key: CLOUDINARY_FOLDER
+        value: innovation-circuit
+      - key: RESEND_API_KEY
+        sync: false
+      - key: SMTP_FROM
+        sync: false
+      - key: SMTP_FROM_NAME
+        value: Innovation Circuit
+      - key: SMTP_REPLY_TO
+        value: innovation.circuit@mumbai.york.ac.uk

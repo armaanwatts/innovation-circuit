@@ -1,0 +1,12 @@
+/* CMS additions preserve V4.9 glass, typography, colors and existing animations. */
+.ic-numbers{max-width:1200px;margin:0 auto;padding:24px clamp(20px,5vw,64px) 54px}
+.ic-stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:13px;margin-top:20px}
+.ic-stat-tile{border:1px solid var(--line);border-radius:18px;padding:23px;background:var(--glass);backdrop-filter:blur(15px)}
+.ic-stat-val{font-size:clamp(29px,4vw,47px);letter-spacing:-.065em;font-weight:700;line-height:1.1;color:var(--ink)}
+.ic-stat-label{font-size:13px;font-weight:700;letter-spacing:.01em;margin-top:8px}
+.ic-stat-desc{font-size:12px;color:var(--mute);margin-top:4px}
+.project-cover-image{width:100%;max-height:185px;object-fit:cover;border-radius:13px;margin:8px 0 14px}
+.ic-managed-project:hover{border-color:var(--acc)}
+.ic-managed-project a{color:var(--acc);display:inline-block;margin-top:12px;text-decoration:none;font-weight:700;font-size:13px}
+.ic-managed-project p{overflow-wrap:anywhere}
+@media(max-width:650px){.ic-numbers{padding:10px 20px 36px}.ic-stats-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.ic-stat-tile{padding:16px}}

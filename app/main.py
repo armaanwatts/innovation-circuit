@@ -1,0 +1,91 @@
+import os
+from . import storage
+from contextlib import asynccontextmanager
+from pathlib import Path
+from fastapi import FastAPI,Request,HTTPException
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from .core import ROOT,engine
+from .models import Base
+from .public import router as public_router
+from .admin import router as admin_router
+from .finance import router as finance_router
+from .certificates import router as certificates_router
+from .cms import router as cms_router
+from .media import router as media_router
+from .event_people import router as event_people_router, migrate_legacy_people
+
+@asynccontextmanager
+async def lifecycle(app:FastAPI):
+ # Bootstraps schema on a new installation. Apply migrations and test backups
+ # before upgrading an existing production database.
+ Base.metadata.create_all(engine)
+ migrate_legacy_people()
+ yield
+app=FastAPI(title='Innovation Circuit — Integrated Website and Events',docs_url=None,redoc_url=None,lifespan=lifecycle)
+app.include_router(public_router)
+app.include_router(admin_router)
+app.include_router(finance_router)
+app.include_router(certificates_router)
+app.include_router(cms_router)
+app.include_router(media_router)
+app.include_router(event_people_router)
+app.mount('/site-assets',StaticFiles(directory=str(ROOT/'static'/'cms')),name='site-cms-assets')
+app.mount('/assets',StaticFiles(directory=str(ROOT/'static'/'assets')),name='assets')
+@app.get('/',include_in_schema=False)
+def home():return FileResponse(ROOT/'static'/'index.html')
+@app.get('/events',include_in_schema=False)
+def events():return FileResponse(ROOT/'static'/'events'/'index.html')
+@app.get('/admin',include_in_schema=False)
+def admin():return FileResponse(ROOT/'static'/'admin'/'index.html')
+@app.get('/certificates/verify/{code}',include_in_schema=False)
+def cert_verify_page(code:str):
+ from fastapi.responses import HTMLResponse
+ from html import escape
+ from sqlalchemy import select
+ from .core import DB
+ from .models import Certificate
+ with DB() as session:
+  cert=session.scalar(select(Certificate).where(Certificate.code==code))
+  status='Valid — issued certificate' if cert and cert.status=='issued' else 'Revoked certificate' if cert and cert.status=='revoked' else 'No valid certificate found'
+  valid=bool(cert and cert.status=='issued')
+ return HTMLResponse(f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Certificate verification — Innovation Circuit</title><style>body{{background:#101215;color:#f3f1eb;font:16px/1.6 system-ui;display:grid;place-items:center;min-height:100vh;margin:0;padding:25px;box-sizing:border-box}}main{{max-width:540px;padding:35px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.15);border-radius:25px}}h1{{line-height:1.1}}b{{color:#5eead4}}a{{color:#5eead4}}small{{color:#a0a6af}}</style></head><body><main><small>THE INNOVATION CIRCUIT · CERTIFICATE VERIFICATION</small><h1>{'✓' if valid else '×'} {escape(status)}</h1><p>Verification code: <b>{escape(code[:90])}</b></p><p>{'This certificate has been issued and has not been revoked.' if valid else 'This code is not currently associated with a valid, issued certificate. Contact the organiser if you believe this is an error.'}</p><a href="/">Back to Innovation Circuit ↗</a></main></body></html>''')
+
+@app.get('/media/{name}',include_in_schema=False)
+def public_media(name:str):
+ import re
+ if not re.fullmatch(r'[0-9a-f]{32}\.webp',name):raise HTTPException(404,'Image not found')
+ filepath=storage.local_path(ROOT/'static'/'media'/name)
+ if not filepath.is_file():raise HTTPException(404,'Image not found')
+ return FileResponse(filepath,media_type='image/webp',headers={'Cache-Control':'public, max-age=86400'})
+
+@app.get('/manifest.webmanifest',include_in_schema=False)
+def manifest():return FileResponse(ROOT/'static'/'manifest.webmanifest',media_type='application/manifest+json')
+@app.get('/sw.js',include_in_schema=False)
+def sw():return FileResponse(ROOT/'static'/'sw.js',media_type='application/javascript',headers={'Service-Worker-Allowed':'/'})
+@app.middleware('http')
+async def common_headers(req:Request,call_next):
+ result=await call_next(req)
+ result.headers['X-Content-Type-Options']='nosniff'
+ result.headers['Referrer-Policy']='strict-origin-when-cross-origin'
+ result.headers['X-Frame-Options']='DENY'
+ if req.url.path in ('/', '/events', '/admin', '/sw.js') or req.url.path.startswith('/api/') or req.url.path.startswith('/certificates/download'):
+  result.headers['Cache-Control']='no-store'
+ return result
+
+from .jobs import router as jobs_router
+app.include_router(jobs_router)
+
+@app.middleware('http')
+async def drain_after_mutation(req:Request,call_next):
+ result=await call_next(req)
+ if (os.getenv('AUTO_DRAIN_OUTBOX','false').lower()=='true'
+     and req.method in ('POST','PUT','PATCH') and result.status_code<400
+     and req.url.path.startswith('/api/') and not req.url.path.startswith('/api/internal/')):
+  from starlette.background import BackgroundTasks
+  from .jobs import process_queue
+  tasks=BackgroundTasks()
+  if result.background:tasks.add_task(result.background)
+  tasks.add_task(process_queue)
+  result.background=tasks
+ return result
