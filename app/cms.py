@@ -13,20 +13,21 @@ from pydantic import BaseModel,Field
 from sqlalchemy import select
 from PIL import Image,UnidentifiedImageError
 from .models import SiteContent,utc
-from .core import DB,ROOT,new_id,require,permitted,request_session,audit
+from .core import DB,ROOT,new_id,require,permitted,request_session,audit,aware
 
 router=APIRouter(tags=['website cms'])
-KINDS={'project','leadership','faculty','social','stat','settings'}
+KINDS={'project','leadership','faculty','social','stat','settings','page','division','story','announcement'}
 FIELDS={
  'project':{'title':180,'category':85,'status':45,'description':1200,'division':80,'contributors':240,'url':500,'image_url':350,'display_order':0},
  'leadership':{'name':150,'position':130,'degree':180,'photo_url':350,'profile_url':500,'display_order':0},
  'faculty':{'name':150,'position':130,'degree':180,'photo_url':350,'profile_url':500,'display_order':0},
- 'social':{'title':180,'platform':20,'url':500,'date':35,'caption':600,'image_url':350,'display_order':0},
+ 'social':{'title':180,'platform':20,'url':500,'date':35,'caption':4000,'image_url':350,'topic':120,'event_slug':150,'homepage':10,'featured':10,'display_order':0},
  'stat':{'label':110,'value':60,'description':200,'display_order':0},
- 'settings':{'key':55,'value':1500,'display_order':0},
+ 'settings':{'key':55,'value':10000,'display_order':0},
+ **{kind:{'title':180,'summary':1200,'body':30000,'image_url':350,'division':80,'display_order':0} for kind in ('page','division','story','announcement')},
 }
-REQUIRED={'project':'title','leadership':'name','faculty':'name','social':'title','stat':'label','settings':'key'}
-SETTINGS={'about_lead','about_support','leadership_intro','faculty_intro','instagram_url','linkedin_url','projects_intro','social_intro'}
+REQUIRED={**{kind:'title' for kind in ('page','division','story','announcement')},'project':'title','leadership':'name','faculty':'name','social':'title','stat':'label','settings':'key'}
+SETTINGS={'hero_headline','hero_eyebrow','hero_lead','hero_cta_label','hero_cta_url','homepage_sections','about_lead','about_support','leadership_intro','faculty_intro','instagram_url','linkedin_url','projects_intro','social_intro'}
 
 class ContentIn(BaseModel):
  kind:str
@@ -47,7 +48,10 @@ def cleaned(kind,data):
  if not isinstance(data,dict):raise HTTPException(422,'Invalid content fields')
  output={}
  for key,maxlen in FIELDS[kind].items():
-  value=data.get(key,0 if key=='display_order' else '')
+  value=data.get(key,0 if key=='display_order' else 'yes' if key=='homepage' else 'no' if key=='featured' else '')
+  if key in ('homepage','featured'):
+   if value not in ('yes','no'):raise HTTPException(422,key+' must be yes or no')
+   output[key]=value;continue
   if key=='display_order':
    try:value=int(value)
    except (ValueError,TypeError):raise HTTPException(422,'Order must be a number')
@@ -57,26 +61,41 @@ def cleaned(kind,data):
   if len(value)>maxlen:raise HTTPException(422,key+' is too long')
   if key in ('photo_url','image_url'):value=secure_url(value,True)
   if key in ('url','profile_url'):value=secure_url(value)
-  output[key]=clean_story(value) if key in ('description','value','caption') else value
+  output[key]=clean_story(value) if key in ('description','caption','body') or kind=='settings' and key=='value' and data.get('key') in ('about_lead','about_support') else value
  if not output.get(REQUIRED[kind]):raise HTTPException(422,REQUIRED[kind]+' is required')
  if kind=='settings':
   if output['key'] not in SETTINGS:raise HTTPException(422,'Unrecognised setting')
-  if output['key'].endswith('_url'):output['value']=secure_url(output['value'])
+  if output['key'].endswith('_url') and not (output['key']=='hero_cta_url' and re.fullmatch(r'(?:/(?!/)[A-Za-z0-9/_?=&.#-]*|#[a-zA-Z][a-zA-Z0-9-]*)',output['value'])):output['value']=secure_url(output['value'])
+ if kind=='settings' and output['key']=='homepage_sections':
+  allowed_sections={'about','members','faculty','projects','events','social','contact','community-highlights','disciplines','join','believe','moments'}
+  if any(x.strip() not in allowed_sections for x in output['value'].split(',') if x.strip()):raise HTTPException(422,'Unknown homepage section')
  if kind=='social':
   if output['platform'] not in {'instagram','linkedin'}:raise HTTPException(422,'Choose Instagram or LinkedIn')
   if not output['url']:raise HTTPException(422,'Social post URL required')
   host=urlsplit(output['url']).hostname or ''
   if not (host==output['platform']+'.com' or host=='www.'+output['platform']+'.com'):
    raise HTTPException(422,'Post URL must match its selected platform')
+  path=urlsplit(output['url']).path
+  if output['platform']=='instagram' and not re.fullmatch(r'/(?:p|reel|reels)/[A-Za-z0-9_-]+/?',path):raise HTTPException(422,'Paste an Instagram post or Reel URL, not a profile URL')
+  if output['platform']=='linkedin' and not (path.startswith('/posts/') or path.startswith('/feed/update/') or path.startswith('/embed/feed/update/')):raise HTTPException(422,'Paste a LinkedIn post URL')
  return output
 
 def record(row):
  return {'id':row.id,'kind':row.kind,'slug':row.slug,'status':row.status,
          'draft':json.loads(row.draft_json or '{}'),'published':json.loads(row.published_json or '{}'),
-         'updated_at':row.updated_at.isoformat() if row.updated_at else ''}
+         'updated_at':aware(row.updated_at).isoformat() if row.updated_at else ''}
 
 def public_items(s,kind):
- return [{**json.loads(r.published_json),'slug':r.slug} for r in s.scalars(select(SiteContent).where(SiteContent.kind==kind,SiteContent.status=='published')).all()]
+ rows=s.scalars(select(SiteContent).where(SiteContent.kind==kind,SiteContent.status=='published')).all()
+ result=[]
+ for r in rows:
+  d=json.loads(r.published_json)
+  if kind=='project':
+   from .community import public_record
+   d=public_record(s,r,d)
+  else:d={k:v for k,v in d.items() if k not in ('owner_id','editors','review_note','review_state','consent')}
+  result.append({**d,'slug':r.slug})
+ return result
 
 def sort(rows):return sorted(rows,key=lambda d:(d.get('display_order',0),d.get('name',d.get('title','')).lower()))
 
@@ -119,7 +138,8 @@ def faculty_json():
 @router.get('/data/social.json')
 def social_json():
  with DB() as s:
-  posts=sort(public_items(s,'social'))
+  posts=[x for x in sort(public_items(s,'social')) if x.get('homepage','yes')=='yes']
+  posts.sort(key=lambda x:(x.get('featured')!='yes',x.get('display_order',0)))
   settings={x['key']:x.get('value','') for x in public_items(s,'settings')}
   return {'posts':posts,'profiles':{'instagram':settings.get('instagram_url',''),
                                     'linkedin':settings.get('linkedin_url','')}}
@@ -130,7 +150,7 @@ def events_json():return [] # Canonical published events are loaded through /api
 @router.get('/api/site/public')
 def public_site():
  with DB() as s:
-  kinds=('project','social','stat','settings','leadership','faculty')
+  kinds=('project','social','stat','settings','leadership','faculty','page','division','story','announcement')
   data={kind:sort(public_items(s,kind)) for kind in kinds}
   data['managed']={kind:bool(s.scalar(select(SiteContent.id).where(SiteContent.kind==kind).limit(1))) for kind in kinds}
   return data
@@ -157,25 +177,31 @@ def create_item(p:ContentIn,req:Request):
 def update_item(item_id:str,p:ContentIn,req:Request):
  data=cleaned(p.kind,p.data)
  with DB() as s:
-  actor=require(req,s,'content.manage');row=s.get(SiteContent,item_id)
+  actor=require(req,s,'content.manage');row=s.scalar(select(SiteContent).where(SiteContent.id==item_id).with_for_update())
   if not row or row.kind not in KINDS:raise HTTPException(404,'Content not found')
   if row.kind!=p.kind or row.slug!=p.slug:raise HTTPException(422,'Content type and identifier cannot change')
+  if row.kind=='project':data={**json.loads(row.draft_json or '{}'),**data}
+  data['review_state']='draft'
   row.draft_json=json.dumps(data);row.updated_at=utc();row.updated_by=actor.id
   audit(s,actor.id,'website.draft_update',row.id,{'kind':p.kind,'slug':row.slug});s.commit();return record(row)
 
 @router.post('/api/admin/site/items/{item_id}/publish')
 def publish_item(item_id:str,req:Request):
  with DB() as s:
-  actor=require(req,s,'content.publish');row=s.get(SiteContent,item_id)
+  actor=require(req,s,'content.publish');row=s.scalar(select(SiteContent).where(SiteContent.id==item_id).with_for_update())
   if not row or row.kind not in KINDS:raise HTTPException(404,'Content not found')
-  data=cleaned(row.kind,json.loads(row.draft_json))
+  if req.headers.get('x-content-version') and req.headers['x-content-version']!=aware(row.updated_at).isoformat():raise HTTPException(409,'This draft changed. Review the latest version before publishing.')
+  original=json.loads(row.draft_json)
+  data=cleaned(row.kind,original)
+  if row.kind=='project':data={**original,**data}
+  data['review_state']='approved';row.draft_json=json.dumps(data)
   row.published_json=json.dumps(data);row.status='published';row.updated_by=actor.id;row.updated_at=utc()
   audit(s,actor.id,'website.publish',row.id,{'kind':row.kind,'slug':row.slug});s.commit();return record(row)
 
 @router.post('/api/admin/site/items/{item_id}/archive')
 def archive_item(item_id:str,req:Request):
  with DB() as s:
-  actor=require(req,s,'content.publish');row=s.get(SiteContent,item_id)
+  actor=require(req,s,'content.publish');row=s.scalar(select(SiteContent).where(SiteContent.id==item_id).with_for_update())
   if not row or row.kind not in KINDS:raise HTTPException(404,'Content not found')
   row.status='archived';row.updated_at=utc();audit(s,actor.id,'website.archive',row.id);s.commit()
   return record(row)
@@ -183,15 +209,15 @@ def archive_item(item_id:str,req:Request):
 @router.delete('/api/admin/site/items/{item_id}')
 def delete_draft(item_id:str,req:Request):
  with DB() as s:
-  actor=require(req,s,'content.manage');row=s.get(SiteContent,item_id)
+  actor=require(req,s,'content.manage');row=s.scalar(select(SiteContent).where(SiteContent.id==item_id).with_for_update())
   if not row or row.kind not in KINDS:raise HTTPException(404,'Content not found')
   if row.status!='draft':raise HTTPException(409,'Published or archived content must be retained; archive instead')
   audit(s,actor.id,'website.draft_delete',item_id,{'kind':row.kind,'slug':row.slug});s.delete(row);s.commit();return {'ok':True}
 
 @router.post('/api/admin/site/media')
-async def upload_media(req:Request,file:UploadFile=File(...)):
+def upload_media(req:Request,file:UploadFile=File(...)):
  with DB() as s:require(req,s,'media.upload')
- b=await file.read(6*1024*1024+1)
+ b=file.file.read(6*1024*1024+1)
  if len(b)>6*1024*1024:raise HTTPException(413,'Image exceeds 6 MB')
  try:
   with Image.open(io.BytesIO(b)) as im:
@@ -216,10 +242,10 @@ def import_homepage(req:Request):
   htmltext=(ROOT/'static'/'index.html').read_text(encoding='utf-8')
   imported={}
   for kind,old in [('leadership',baseline()['leaders']),('faculty',baseline()['advisors'])]:
-   if s.scalar(select(SiteContent.id).where(SiteContent.kind==kind).limit(1)):continue
    count=0
    for i,entry in enumerate(old):
     slug=entry.get('id') or 'person-'+str(i)
+    if s.scalar(select(SiteContent.id).where(SiteContent.kind==kind,SiteContent.slug==slug)):continue
     photo=entry.get('photo_url','')
     if photo.startswith('data:image/webp;base64,'):
      try:
@@ -231,7 +257,7 @@ def import_homepage(req:Request):
     row=SiteContent(id=new_id(),kind=kind,slug=slug,status='published',draft_json=json.dumps(data),published_json=json.dumps(data),updated_by=actor.id)
     s.add(row);count+=1
    imported[kind]=count
-  if not s.scalar(select(SiteContent.id).where(SiteContent.kind=='project').limit(1)):
+  if True:
    cards=re.findall(r'<article class="project-tile[^>]*>(.*?)</article>',htmltext,re.S)
    count=0
    for i,card in enumerate(cards):
@@ -244,6 +270,7 @@ def import_homepage(req:Request):
      name=html.unescape(re.sub('<[^>]*>','',m.group(1))).strip() if m else ''
     if not name:continue
     slug=re.sub(r'[^a-z0-9]+','-',name.lower()).strip('-')
+    if s.scalar(select(SiteContent.id).where(SiteContent.kind=='project',SiteContent.slug==slug)):continue
     m=re.search(r'<p>(.*?)</p>',card,re.S)
     desc=html.unescape(re.sub('<[^>]*>','',m.group(1))).strip() if m else ''
     data=cleaned('project',{'title':name,'category':field('span','project-type'),
@@ -261,5 +288,43 @@ def canonical_people(s,section):
  for row in rows:
   d=json.loads(row.published_json or '{}')
   if row.status!='published' or not d.get(section):continue
-  result.append({'id':row.id,'name':d.get('name',''),'position':d.get('position',''),'degree':d.get('degree',''),'display_order':d.get('display_order',0),'published':True,'profile_url':'/people/'+row.slug,'photo_url':'/community-media/'+row.id+'/'+d['image'] if d.get('image') else ''})
+  result.append({'id':row.id,'name':d.get('name',''),'position':d.get('position',''),'degree':d.get('degree',''),'display_order':d.get('display_order',0),'published':True,'profile_url':'/people/'+row.slug,'photo_url':'/community-media/'+row.id+'/'+d['image'] if d.get('image') else d.get('photo_url','')})
  return sort(result)
+
+
+@router.get('/pages/{slug}')
+def public_page(slug:str):return content_page('page',slug)
+@router.get('/about')
+def public_about():return content_page('page','about')
+@router.get('/divisions/{slug}')
+def public_division(slug:str):return content_page('division',slug)
+@router.get('/stories/{slug}')
+def public_story(slug:str):return content_page('story',slug)
+@router.get('/announcements/{slug}')
+def public_announcement(slug:str):return content_page('announcement',slug)
+
+def content_page(kind,slug):
+ from .community import page,E,card,public_entries
+ from .richtext import render_story
+ with DB() as s:
+  r=s.scalar(select(SiteContent).where(SiteContent.kind==kind,SiteContent.slug==slug,SiteContent.status=='published'))
+  if not r:raise HTTPException(404,'Page not published')
+  d=json.loads(r.published_json)
+ body='<p class="eyebrow">'+E(kind)+'</p><h1>'+E(d['title'])+'</h1><p>'+E(d.get('summary',''))+'</p>'
+ if d.get('image_url'):body+='<img class="portrait" src="'+E(d['image_url'])+'" alt="'+E(d['title'])+'">'
+ body+='<section class="text">'+render_story(d.get('body',''))+'</section>'
+ if kind=='division':
+  rows=[x for x in public_entries() if (x.get('division')==slug or slug in x.get('divisions',[])) and x['kind'] in ('person','project')]
+  body+='<h2>People & projects</h2><div class="grid">'+''.join(card(x) for x in rows)+'</div>'
+ return page(d['title'],body)
+
+@router.get('/divisions')
+def division_directory():return content_directory('division','Divisions','/divisions/')
+@router.get('/stories')
+def story_directory():return content_directory('story','Student stories','/stories/')
+@router.get('/announcements')
+def announcement_directory():return content_directory('announcement','Announcements','/announcements/')
+def content_directory(kind,title,prefix):
+ from .community import page,E
+ with DB() as s:rows=sort(public_items(s,kind))
+ return page(title,'<h1>'+E(title)+'</h1><div class="grid">'+''.join('<a class="card" href="'+prefix+E(x['slug'])+'"><div><h2>'+E(x['title'])+'</h2><p>'+E(x.get('summary',''))+'</p></div></a>' for x in rows)+'</div>'+('' if rows else '<p>Content will appear once published.</p>'))

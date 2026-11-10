@@ -50,7 +50,7 @@ def as_public_event(s:Session,e:Event,private=False):
   'tickets':[{'id':t.id,'name':t.name,'description':t.description,'price':t.price/100,'capacity':t.capacity,'remaining':max(0,t.capacity-count_seats(s,e.id,t.id)), 'payment_method':t.payment_method} for t in tt]}
 
 @router.get('/health')
-def health():return {'ok':True}
+def health():return {'ok':True,'release':'cms-media-20261110-v2'}
 @router.get('/events')
 def get_events():
  with DB() as s:

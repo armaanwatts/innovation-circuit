@@ -43,6 +43,9 @@ class Sanitizer(HTMLParser):
     safeattrs=' href="'+html.escape(link,quote=True)+'" target="_blank" rel="noopener noreferrer nofollow"'
    else:
     normalized='span'
+  if normalized in BLOCK:
+   align=re.search(r'(?:^|;)\s*text-align\s*:\s*(left|center|right|justify)\s*(?:;|$)',attr.get('style',''),re.I)
+   if align:safeattrs+=' style="text-align:'+align.group(1).lower()+'"'
   self.out.append('<'+normalized+safeattrs+'>')
   if normalized!='br':self.stack.append(normalized)
  def handle_startendtag(self,tag,attrs):
@@ -73,7 +76,9 @@ def clean_story(value):
  if not isinstance(value,str):return ''
  if len(value)>MAX_RICH_LENGTH:raise ValueError('Full event description exceeds 30,000 characters')
  if not value.startswith(RICH_PREFIX):return value
- return RICH_PREFIX+Sanitizer().clean(value[len(RICH_PREFIX):])
+ content=Sanitizer().clean(value[len(RICH_PREFIX):])
+ if not html.unescape(re.sub(r'<[^>]*>','',content)).strip():return ''
+ return RICH_PREFIX+content
 
 
 def render_story(value):

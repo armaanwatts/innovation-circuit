@@ -1,3 +1,8 @@
+import os,tempfile
+os.environ['DATABASE_URL']='sqlite:///'+tempfile.mktemp(prefix='ic-pytest-',suffix='.db')
+os.environ['APP_SECRET']='test-only-secret-abcdefghijklmnopqrstuvwxyz-0123456789'
+for key,value in {'APP_ENV':'development','COOKIE_SECURE':'false','AUTO_DRAIN_OUTBOX':'false','STORAGE_BACKEND':'local','EMAIL_BACKEND':'smtp','SMTP_HOST':'','SMTP_FROM':'','RESEND_API_KEY':'','CLOUDINARY_URL':'','RENDER_EXTERNAL_URL':'','RESEND_WEBHOOK_SECRET':''}.items():os.environ[key]=value
+
 """Exercise foreign-key enforcement even in local SQLite test runs."""
 import sqlite3
 from sqlalchemy import event

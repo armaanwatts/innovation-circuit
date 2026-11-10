@@ -1,5 +1,5 @@
 """Reusable video library: allowlisted embeds and validated private Cloudinary uploads."""
-import os,re,json,tempfile,time,io
+import os,re,json,tempfile,time,io,math
 from pathlib import Path
 from urllib.parse import urlsplit,parse_qs
 from fastapi import APIRouter,Request,HTTPException,UploadFile,File
@@ -7,10 +7,18 @@ from fastapi.responses import StreamingResponse,Response,FileResponse
 from pydantic import BaseModel,Field
 from sqlalchemy import select
 from PIL import Image,ImageOps,UnidentifiedImageError
-from .core import DB,ROOT,require,request_session,permitted,new_id,audit
+from .core import DB,ROOT,require,request_session,permitted,new_id,audit,aware
 from .models import SiteContent,Event,utc
 from . import storage
 router=APIRouter(tags=['video library'])
+def video_actor(req,s,publish=False):
+ from .core import request_session,require_csrf
+ u,t=request_session(req,s)
+ if not u:raise HTTPException(401,'Staff login required')
+ require_csrf(req,s,t)
+ if not (permitted(s,u.id,'videos.publish' if publish else 'videos.manage') or permitted(s,u.id,'content.publish' if publish else 'content.manage')):raise HTTPException(403,'Video permission required')
+ return u
+
 def provider(url):
  if not url:return {'provider':'upload','url':'','embed':''}
  try:
@@ -34,6 +42,12 @@ def provider(url):
  allowed={x.strip().lower() for x in os.getenv('VIDEO_DIRECT_HOSTS','res.cloudinary.com').split(',') if x.strip()}
  if host in allowed and u.path.lower().endswith(('.mp4','.webm')):return {'provider':'direct','url':url,'embed':url}
  raise HTTPException(422,'Supported providers: YouTube, Vimeo, Instagram, or approved MP4/WebM hosts')
+def limits():
+ try:mb=int(os.getenv('VIDEO_MAX_MB','50'));seconds=int(os.getenv('VIDEO_MAX_SECONDS','600'))
+ except ValueError:raise HTTPException(503,'Video upload limits are invalid in server configuration')
+ if not 1<=mb<=500 or not 1<=seconds<=86400:raise HTTPException(503,'Video upload limits are outside the supported range')
+ return mb,seconds
+
 class VideoIn(BaseModel):
  title:str=Field(min_length=1,max_length=180)
  description:str=Field(default='',max_length=4000)
@@ -52,34 +66,37 @@ def clean(p):
  if p.visibility not in ('public','staff'):raise HTTPException(422,'Invalid visibility')
  if p.aspect not in ('16/9','9/16','1/1','4/3'):raise HTTPException(422,'Invalid aspect ratio')
  if p.captions and (not p.captions.lstrip().startswith('WEBVTT') or '<script' in p.captions.lower()):raise HTTPException(422,'Captions must be WebVTT text')
- if any(not re.fullmatch(r'(?:home|gallery)|(?:event|person|project):[a-z0-9]+(?:-[a-z0-9]+)*',t) for t in p.targets):raise HTTPException(422,'Invalid page assignment')
+ if any(not re.fullmatch(r'(?:home|gallery)|(?:event|person|project|page|division|story|announcement):[a-z0-9]+(?:-[a-z0-9]+)*',t) for t in p.targets):raise HTTPException(422,'Invalid page assignment')
  return d
 def row(s,id):
- r=s.get(SiteContent,id)
+ r=s.scalar(select(SiteContent).where(SiteContent.id==id).with_for_update())
  if not r or r.kind!='video':raise HTTPException(404,'Video not found')
  return r
-def record(r):return {'id':r.id,'status':r.status,'draft':json.loads(r.draft_json)}
+def record(r):return {'id':r.id,'status':r.status,'draft':json.loads(r.draft_json),'updated_at':aware(r.updated_at).isoformat()}
 @router.get('/api/admin/videos')
 def admin_list(req:Request):
  with DB() as s:
-  require(req,s,'content.manage')
-  return {'items':[record(r) for r in s.scalars(select(SiteContent).where(SiteContent.kind=='video')).all()],'max_mb':int(os.getenv('VIDEO_MAX_MB','50')),'max_seconds':int(os.getenv('VIDEO_MAX_SECONDS','600'))}
+  video_actor(req,s)
+  return {'items':[record(r) for r in s.scalars(select(SiteContent).where(SiteContent.kind=='video')).all()],'max_mb':limits()[0],'max_seconds':limits()[1]}
 @router.post('/api/admin/videos')
 def create(p:VideoIn,req:Request):
  d=clean(p)
  with DB() as s:
-  u=require(req,s,'content.manage');id=new_id();r=SiteContent(id=id,kind='video',slug=id,status='draft',draft_json=json.dumps(d),updated_by=u.id);s.add(r);audit(s,u.id,'video.create',id,{});s.commit();return record(r)
+  u=video_actor(req,s);id=new_id();r=SiteContent(id=id,kind='video',slug=id,status='draft',draft_json=json.dumps(d),updated_by=u.id);s.add(r);audit(s,u.id,'video.create',id,{});s.commit();return record(r)
 @router.put('/api/admin/videos/{id}')
 def update(id:str,p:VideoIn,req:Request):
  d=clean(p)
  with DB() as s:
-  u=require(req,s,'content.manage');r=row(s,id);old=json.loads(r.draft_json)
+  u=video_actor(req,s);r=row(s,id);old=json.loads(r.draft_json)
   for key in ('asset','duration','format','poster'):d[key]=old.get(key)
+  d['review_state']='draft'
   r.draft_json=json.dumps(d);r.updated_at=utc();audit(s,u.id,'video.edit',id,{});s.commit();return record(r)
 @router.post('/api/admin/videos/{id}/publish')
 def publish(id:str,req:Request):
  with DB() as s:
-  u=require(req,s,'content.publish');r=row(s,id);d=json.loads(r.draft_json)
+  u=video_actor(req,s,True);r=row(s,id)
+  if req.headers.get('x-content-version') and req.headers['x-content-version']!=aware(r.updated_at).isoformat():raise HTTPException(409,'This draft changed. Reopen it before publishing.')
+  d=json.loads(r.draft_json)
   if not d.get('consent') or not d.get('targets'):raise HTTPException(422,'Confirm recording permission and assign at least one page')
   if d['provider']=='upload' and not d.get('asset'):raise HTTPException(422,'Upload a video first')
   for target in d['targets']:
@@ -87,15 +104,16 @@ def publish(id:str,req:Request):
    kind,slug=target.split(':',1)
    exists=s.scalar(select(Event.id).where(Event.slug==slug)) if kind=='event' else s.scalar(select(SiteContent.id).where(SiteContent.kind==kind,SiteContent.slug==slug))
    if not exists:raise HTTPException(422,'Assigned page does not exist: '+target)
+  d['review_state']='approved';r.draft_json=json.dumps(d)
   r.published_json=r.draft_json;r.status='published';audit(s,u.id,'video.publish',id,{});s.commit();return record(r)
 @router.post('/api/admin/videos/{id}/archive')
 def archive(id:str,req:Request):
  with DB() as s:
-  u=require(req,s,'content.publish');r=row(s,id);r.status='archived';audit(s,u.id,'video.archive',id,{});s.commit();return {'ok':True}
+  u=video_actor(req,s,True);r=row(s,id);r.status='archived';audit(s,u.id,'video.archive',id,{});s.commit();return {'ok':True}
 @router.delete('/api/admin/videos/{id}')
 def delete(id:str,req:Request):
  with DB() as s:
-  u=require(req,s,'content.manage');r=row(s,id)
+  u=video_actor(req,s);r=row(s,id)
   if r.status!='draft':raise HTTPException(409,'Unpublish previously published videos to preserve history')
   d=json.loads(r.draft_json)
   if d.get('asset'):
@@ -105,9 +123,9 @@ def delete(id:str,req:Request):
   s.delete(r);audit(s,u.id,'video.delete',id,{});s.commit();return {'ok':True}
 @router.post('/api/admin/videos/{id}/upload')
 def upload(id:str,req:Request,file:UploadFile=File(...)):
- with DB() as s:require(req,s,'content.manage');row(s,id)
+ with DB() as s:video_actor(req,s);row(s,id)
  if not os.getenv('CLOUDINARY_URL'):raise HTTPException(503,'Configure Cloudinary before uploading video')
- limit=max(1,min(500,int(os.getenv('VIDEO_MAX_MB','50'))))*1024*1024
+ max_mb,max_seconds=limits();limit=max_mb*1024*1024
  ext=Path(file.filename or '').suffix.lower()
  if ext not in ('.mp4','.webm'):raise HTTPException(415,'Upload MP4 or WebM')
  path=None
@@ -121,19 +139,21 @@ def upload(id:str,req:Request,file:UploadFile=File(...)):
     if size>limit:raise HTTPException(413,'Video exceeds upload size limit')
     tmp.write(chunk)
   import cloudinary.uploader
-  asset='innovation-circuit/videos/'+id+'/'+new_id()
+  asset=storage.public_id(ROOT/'data'/'videos'/id/new_id())
   try:result=cloudinary.uploader.upload(str(path),resource_type='video',type='authenticated',public_id=asset,overwrite=False,timeout=120,eager=[{'width':640,'crop':'limit','start_offset':'0','format':'jpg'}])
   except Exception:raise HTTPException(503,'Video processing failed; check Cloudinary configuration and limits')
-  if result.get('resource_type')!='video' or result.get('format') not in ('mp4','webm') or not result.get('duration') or result['duration']>int(os.getenv('VIDEO_MAX_SECONDS','600')):
+  try:duration=float(result.get('duration') or 0)
+  except (ValueError,TypeError):duration=0
+  if result.get('resource_type')!='video' or result.get('format') not in ('mp4','webm') or not math.isfinite(duration) or not 0<duration<=max_seconds:
    cloudinary.uploader.destroy(asset,resource_type='video',type='authenticated');raise HTTPException(422,'Unsupported video or duration exceeds the configured limit')
   with DB() as s:
-   u=require(req,s,'content.manage');r=row(s,id);d=json.loads(r.draft_json);d.update(asset=asset,duration=result['duration'],format=result['format'],provider='upload',url='',embed='');r.draft_json=json.dumps(d);audit(s,u.id,'video.upload',id,{'bytes':size});s.commit();return record(r)
+   u=video_actor(req,s);r=row(s,id);d=json.loads(r.draft_json);d.update(asset=asset,duration=result['duration'],format=result['format'],provider='upload',url='',embed='');d['review_state']='draft';r.draft_json=json.dumps(d);r.updated_at=utc();audit(s,u.id,'video.upload',id,{'bytes':size});s.commit();return record(r)
  finally:
   if path:path.unlink(missing_ok=True)
   file.file.close()
 @router.post('/api/admin/videos/{id}/poster')
 def poster(id:str,req:Request,file:UploadFile=File(...)):
- with DB() as s:require(req,s,'content.manage');row(s,id)
+ with DB() as s:video_actor(req,s);row(s,id)
  raw=file.file.read(6*1024*1024+1)
  if len(raw)>6*1024*1024:raise HTTPException(413,'Poster exceeds 6 MB')
  try:
@@ -143,18 +163,18 @@ def poster(id:str,req:Request,file:UploadFile=File(...)):
  except (ValueError,OSError,UnidentifiedImageError,Image.DecompressionBombError):raise HTTPException(415,'Invalid poster image')
  name=new_id()+'.webp';path=ROOT/'data'/'video-posters'/name;path.parent.mkdir(parents=True,exist_ok=True);path.write_bytes(out.getvalue());storage.persist(path)
  with DB() as s:
-  u=require(req,s,'content.manage');r=row(s,id);d=json.loads(r.draft_json);d['poster']=name;r.draft_json=json.dumps(d);audit(s,u.id,'video.poster',id,{});s.commit();return record(r)
+  u=video_actor(req,s);r=row(s,id);d=json.loads(r.draft_json);d['poster']=name;d['review_state']='draft';r.draft_json=json.dumps(d);r.updated_at=utc();audit(s,u.id,'video.poster',id,{});s.commit();return record(r)
 
 def public_target(s,t):
  if t in ('home','gallery'):return True
  kind,slug=t.split(':',1)
  if kind=='event':
-  e=s.scalar(select(Event).where(Event.slug==slug));return bool(e and e.status=='published' and e.visibility=='public')
+  e=s.scalar(select(Event).where(Event.slug==slug));return bool(e and (e.status=='published' or e.status=='archived' and e.published_at) and e.visibility=='public')
  return bool(s.scalar(select(SiteContent.id).where(SiteContent.kind==kind,SiteContent.slug==slug,SiteContent.status=='published')))
 def accessible(s,r,req,preview=False):
  u,t=request_session(req,s)
  if preview:
-  if not u or not permitted(s,u.id,'content.manage'):raise HTTPException(403)
+  if not u or not (permitted(s,u.id,'content.manage') or permitted(s,u.id,'videos.manage') or permitted(s,u.id,'content.publish') or permitted(s,u.id,'videos.publish')):raise HTTPException(403)
   return json.loads(r.draft_json)
  d=json.loads(r.published_json or '{}')
  if r.status!='published' or not any(public_target(s,t) for t in d.get('targets',[])):raise HTTPException(404)
@@ -166,14 +186,14 @@ def public_data(r,d,preview=False):
 @router.get('/api/videos')
 def listing(req:Request,target:str='home'):
  with DB() as s:
-  if not re.fullmatch(r'(?:home|gallery)|(?:event|person|project):[a-z0-9]+(?:-[a-z0-9]+)*',target):raise HTTPException(422)
+  if not re.fullmatch(r'(?:home|gallery)|(?:event|person|project|page|division|story|announcement):[a-z0-9]+(?:-[a-z0-9]+)*',target):raise HTTPException(422)
   if not public_target(s,target):return []
   result=[]
   for r in s.scalars(select(SiteContent).where(SiteContent.kind=='video',SiteContent.status=='published')).all():
    try:d=accessible(s,r,req)
    except HTTPException:continue
    if target in d.get('targets',[]):result.append(public_data(r,d))
-  return sorted(result,key=lambda d:d.get('display_order',0))
+  return sorted(result,key=lambda d:(not d.get('featured',False),d.get('display_order',0)))
 @router.get('/api/admin/videos/{id}/preview')
 def preview(id:str,req:Request):
  with DB() as s:r=row(s,id);return public_data(r,accessible(s,r,req,True),True)

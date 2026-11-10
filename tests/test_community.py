@@ -31,6 +31,11 @@ def test_profiles_gallery_scope_and_draft_privacy():
   assert outsider.put('/api/admin/community/'+id,headers=oh,json=payload).status_code==403
   assert editor.put('/api/admin/community/'+id,headers=eh,json=payload).status_code==200
   assert editor.post('/api/admin/community/'+id+'/publish',headers=eh).status_code==403
+  assert editor.post('/api/admin/review/'+id+'/submit',headers=eh).status_code==200
+  assert outsider.get('/api/admin/review').json()==[]
+  assert root.get('/api/admin/review').json()[0]['id']==id
+  assert root.post('/api/admin/review/'+id+'/return',headers=rh,json={'note':'Please expand your bio'}).status_code==200
+  assert outsider.get('/api/admin/community/'+id+'/history').status_code==403
   bad={**payload,'data':{**payload['data'],'owner_id':users[2][0]}}
   assert editor.put('/api/admin/community/'+id,headers=eh,json=bad).status_code==403
   assert root.post('/api/admin/community/'+id+'/publish',headers=rh).status_code==200

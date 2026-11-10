@@ -15,6 +15,8 @@ from sqlalchemy.orm import Session,sessionmaker
 from .models import Base,User,Role,RoleDefinition,PermissionOverride,SessionToken,Audit,Notification,utc
 ROOT=Path(__file__).resolve().parent.parent
 load_dotenv(ROOT/'.env')
+from .hosted_config import configure_hosted_defaults
+configure_hosted_defaults(os.environ)
 DB_URL=os.getenv('DATABASE_URL',f'sqlite:///{ROOT / "data" / "innovation_circuit.db"}')
 if DB_URL.startswith('postgres://'): DB_URL='postgresql+psycopg://'+DB_URL[11:]
 if DB_URL.startswith('postgresql://'): DB_URL='postgresql+psycopg://'+DB_URL[13:]
@@ -38,6 +40,7 @@ PUB=(os.getenv('PUBLIC_BASE_URL') or os.getenv('RENDER_EXTERNAL_URL') or 'http:/
 COOKIE_SECURE=os.getenv('COOKIE_SECURE','true').lower()=='true'
 
 CAPABILITIES={
+ 'videos.manage':'Manage video library','videos.publish':'Publish video library',
  'projects.edit':'Edit project pages','profiles.edit':'Edit public people profiles','gallery.edit':'Edit website and event galleries',
  'events.create':'Create events','events.edit':'Edit assigned events','events.publish':'Publish events','events.archive':'Archive events','events.delete':'Remove and restore events',
  'registrations.view':'View attendees','registrations.export':'Export attendee records','registrations.manage':'Manage event registrations',

@@ -21,7 +21,20 @@ async def lifecycle(app:FastAPI):
  # before upgrading an existing production database.
  Base.metadata.create_all(engine)
  migrate_legacy_people()
- yield
+ retry_task=None
+ if os.getenv('AUTO_DRAIN_OUTBOX','false').lower()=='true':
+  import asyncio,logging
+  async def drain_existing_mail():
+   from .jobs import process_queue
+   try:await asyncio.to_thread(process_queue)
+   except Exception:logging.getLogger(__name__).error('Startup mail retry failed; review email diagnostics')
+  retry_task=asyncio.create_task(drain_existing_mail())
+ try:yield
+ finally:
+  if retry_task and not retry_task.done():
+   retry_task.cancel()
+   try:await retry_task
+   except asyncio.CancelledError:pass
 app=FastAPI(title='Innovation Circuit — Integrated Website and Events',docs_url=None,redoc_url=None,lifespan=lifecycle)
 app.include_router(public_router)
 app.include_router(admin_router)
@@ -36,6 +49,12 @@ from .videos import router as videos_router
 app.include_router(videos_router)
 from .account_recovery import router as recovery_router
 app.include_router(recovery_router)
+from .review import router as review_router
+app.include_router(review_router)
+from .form_drafts import router as form_drafts_router
+app.include_router(form_drafts_router)
+from .mail_receipts import router as receipts_router
+app.include_router(receipts_router)
 app.include_router(media_router)
 app.include_router(event_people_router)
 app.mount('/site-assets',StaticFiles(directory=str(ROOT/'static'/'cms')),name='site-cms-assets')
@@ -60,12 +79,21 @@ def cert_verify_page(code:str):
  return HTMLResponse(f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Certificate verification — Innovation Circuit</title><style>body{{background:#101215;color:#f3f1eb;font:16px/1.6 system-ui;display:grid;place-items:center;min-height:100vh;margin:0;padding:25px;box-sizing:border-box}}main{{max-width:540px;padding:35px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.15);border-radius:25px}}h1{{line-height:1.1}}b{{color:#5eead4}}a{{color:#5eead4}}small{{color:#a0a6af}}</style></head><body><main><small>THE INNOVATION CIRCUIT · CERTIFICATE VERIFICATION</small><h1>{'✓' if valid else '×'} {escape(status)}</h1><p>Verification code: <b>{escape(code[:90])}</b></p><p>{'This certificate has been issued and has not been revoked.' if valid else 'This code is not currently associated with a valid, issued certificate. Contact the organiser if you believe this is an error.'}</p><a href="/">Back to Innovation Circuit ↗</a></main></body></html>''')
 
 @app.get('/media/{name}',include_in_schema=False)
-def public_media(name:str):
+def public_media(name:str,req:Request):
  import re
  if not re.fullmatch(r'[0-9a-f]{32}\.webp',name):raise HTTPException(404,'Image not found')
+ from sqlalchemy import select
+ from .core import DB,request_session,permitted
+ from .models import SiteContent
+ with DB() as s:
+  reference='/media/'+name
+  published=s.scalar(select(SiteContent.id).where(SiteContent.status=='published',SiteContent.published_json.contains(reference)).limit(1))
+  user,token=request_session(req,s)
+  can_preview=bool(user and (permitted(s,user.id,'media.upload') or permitted(s,user.id,'content.manage')))
+  if not published and not can_preview:raise HTTPException(404,'Image not found')
  filepath=storage.local_path(ROOT/'static'/'media'/name)
  if not filepath.is_file():raise HTTPException(404,'Image not found')
- return FileResponse(filepath,media_type='image/webp',headers={'Cache-Control':'public, max-age=86400'})
+ return FileResponse(filepath,media_type='image/webp',headers={'Cache-Control':'no-store'})
 
 @app.get('/manifest.webmanifest',include_in_schema=False)
 def manifest():return FileResponse(ROOT/'static'/'manifest.webmanifest',media_type='application/manifest+json')
@@ -97,3 +125,16 @@ async def drain_after_mutation(req:Request,call_next):
   tasks.add_task(process_queue)
   result.background=tasks
  return result
+
+@app.middleware('http')
+async def authenticate_admin_mutations_before_body(req:Request,call_next):
+ """Reject unauthenticated/CSRF-invalid uploads before multipart bodies are parsed."""
+ if req.method in ('POST','PUT','PATCH','DELETE') and req.url.path.startswith('/api/admin/') and req.url.path not in ('/api/admin/login','/api/admin/password-reset/start','/api/admin/password-reset/finish'):
+  from .core import DB,request_session,require_csrf
+  from fastapi.responses import JSONResponse
+  with DB() as s:
+   user,token=request_session(req,s)
+   if not user:return JSONResponse({'detail':'Staff login required'},status_code=401)
+   try:require_csrf(req,s,token)
+   except HTTPException as exc:return JSONResponse({'detail':exc.detail},status_code=exc.status_code)
+ return await call_next(req)

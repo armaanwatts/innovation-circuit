@@ -3,14 +3,14 @@
 No alteration of existing Event speaker/speaker_role columns is required.
 """
 from . import storage
-import io, os
+import io, os, json, re, html
 from pathlib import Path
 from fastapi import APIRouter, HTTPException, Request, UploadFile, File
 from fastapi.responses import FileResponse
 from PIL import Image, ImageOps, UnidentifiedImageError
 from sqlalchemy import select
 from .core import ROOT, DB, new_id, audit
-from .models import Event, EventPerson, EventPeopleMigration
+from .models import Event, EventPerson, EventPeopleMigration, SiteContent
 from .public import event_or_404
 from .admin import event_access
 
@@ -30,7 +30,20 @@ def serialize(p, slug, public=False):
     }
 
 def all_people(s, event, public=False):
-    return {kind+'s':[serialize(p,event.slug,public) for p in ordered(s,event,kind)] for kind in ('host','speaker')}
+    from .relationships import profile_links
+    profiles,links=profile_links(s,event)
+    def entry(p):
+        result=serialize(p,event.slug,public)
+        link=links.get(p.id,{})
+        match=profiles.get(link.get('profile_id'))
+        matches=([match] if match and event.slug in match[1].get('events',[]) else []) if link else [(r,d) for r,d in profiles.values() if event.slug in d.get('events',[]) and d.get('name','').casefold()==p.name.casefold()]
+        if len(matches)==1:
+            r,d=matches[0];result.update(name=d['name'],designation=d.get('position') or p.designation,profile_url='/people/'+r.slug)
+            if d.get('image'):result['photo_url']='/community-media/'+r.id+'/'+d['image']
+            if d.get('bio'):result['bio']=html.unescape(re.sub('<[^>]*>','',d['bio'].removeprefix('ICRICH1:')))
+        return result
+    return {kind+'s':[entry(p) for p in ordered(s,event,kind)] for kind in ('host','speaker')}
+
 
 def sync_people(s, event, data, actor_id):
     """Replace only collections explicitly present; do not touch existing media."""
@@ -48,6 +61,13 @@ def sync_people(s, event, data, actor_id):
             if pid:
                 if pid not in existing or pid in seen: raise HTTPException(400,'Invalid or duplicated '+kind+' identifier')
                 p=existing[pid]
+                if (item.get('name') or '').strip().casefold()!=p.name.casefold():
+                    link=s.scalar(select(SiteContent).where(SiteContent.kind=='event_profile_link',SiteContent.slug==pid,SiteContent.status=='published'))
+                    if link:
+                        linked=s.get(SiteContent,json.loads(link.draft_json).get('profile_id'))
+                        canonical=json.loads(linked.published_json).get('name','') if linked else ''
+                        if (item.get('name') or '').strip().casefold()!=canonical.casefold():
+                            link.status='archived';audit(s,actor_id,'event.profile_link_removed',pid,{})
             else:
                 pid=new_id()
                 p=EventPerson(id=pid,event_id=event.id,kind=kind)
@@ -86,15 +106,15 @@ def migrate_legacy_people():
         s.commit()
 
 @router.post('/api/admin/events/{slug}/people/{person_id}/photo')
-async def upload_photo(slug:str,person_id:str,req:Request,file:UploadFile=File(...)):
+def upload_photo(slug:str,person_id:str,req:Request,file:UploadFile=File(...)):
     with DB() as s:
         event=event_or_404(s,slug,False)
         actor=event_access(req,s,event,'events.edit')
         p=s.get(EventPerson,person_id)
         if not p or p.event_id!=event.id:raise HTTPException(404,'Host or speaker not found')
         if event.status=='deleted':raise HTTPException(409,'Restore event before editing people')
-        raw=await file.read(MAX_PHOTO_BYTES+1)
-        await file.close()
+        raw=file.file.read(MAX_PHOTO_BYTES+1)
+        file.file.close()
         if len(raw)>MAX_PHOTO_BYTES:raise HTTPException(413,'Photo exceeds 5 MB')
         try:
             with Image.open(io.BytesIO(raw)) as source:

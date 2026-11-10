@@ -7,7 +7,7 @@ from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from app.main import app
 from app.core import DB,engine,new_id,ph,totp_secret,get_totp
-from app.models import Base,User,Role
+from app.models import Base,User,Role,PermissionOverride
 from app.videos import provider
 
 def test_provider_allowlist():
@@ -56,4 +56,13 @@ def test_video_and_project_workflows(monkeypatch):
   result=admin.post('/api/admin/videos/'+uid+'/upload',headers=h,files={'file':('test.mp4',b'\x00\x00\x00\x18ftypisom'+b'\x00'*40,'video/mp4')});assert result.status_code==200,result.text
   assert admin.post('/api/admin/videos/'+uid+'/publish',headers=h).status_code==200
   assert public.get('/api/videos?target=gallery').json()[0]['source'].endswith('/stream')
+  secret2=totp_secret()
+  with DB() as s:
+   u=User(id=new_id(),name='Video Editor',email='video@example.com',pass_hash=ph.hash('long-password-123'),totp_secret=secret2,active=True);s.add(u);s.flush();s.add(PermissionOverride(id=new_id(),user_id=u.id,capability='videos.manage',state='allow',scope_kind='society',scope_id='*'));s.commit()
+  with TestClient(app) as video_editor:
+   r=video_editor.post('/api/admin/login',json={'email':'video@example.com','password':'long-password-123','totp':get_totp(secret2)});vh={'X-CSRF-Token':r.json()['csrf']}
+   assert video_editor.get('/api/admin/videos').status_code==200
+   assert video_editor.get('/api/admin/site/items?kind=project').status_code==403
+   created=video_editor.post('/api/admin/videos',headers=vh,json=video);assert created.status_code==200
+   assert video_editor.post('/api/admin/videos/'+created.json()['id']+'/publish',headers=vh).status_code==403
   diag=admin.get('/api/admin/mail/diagnostics');assert diag.status_code==200 and 'RESEND_API_KEY' not in str(diag.json().keys())

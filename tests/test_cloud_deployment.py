@@ -86,11 +86,17 @@ def test_queue_failure_backoff(monkeypatch):
  assert jobs.process_queue()=={'processed':0,'failed':0}
 
 def test_mutation_drains_queue_after_response(monkeypatch):
+ from threading import Event
+ startup=Event()
  calls=[]
  monkeypatch.setenv('AUTO_DRAIN_OUTBOX','true')
- monkeypatch.setattr(jobs,'process_queue',lambda:calls.append('run') or {'processed':0})
+ def queue_run():
+  calls.append('run');startup.set();return {'processed':0}
+ monkeypatch.setattr(jobs,'process_queue',queue_run)
  app.add_api_route('/api/test-cloud-mutation',lambda:{'ok':True},methods=['POST'])
  with TestClient(app) as c:
+  assert startup.wait(2)
+  calls.clear()
   assert c.post('/api/test-cloud-mutation').status_code==200
   assert calls==['run']
   assert c.get('/api/health').status_code==200

@@ -34,7 +34,11 @@ def process_queue():
                     uid,recipient,subject,body=n.id,n.recipient,n.subject,n.body
                     s.commit()
                 try:
-                    email_send(recipient,subject,body,idempotency_key='ic-outbox/'+uid)
+                    provider_id=email_send(recipient,subject,body,idempotency_key='ic-outbox/'+uid)
+                    if provider_id:
+                        from .mail_receipts import accepted
+                        try:accepted(provider_id,recipient,subject,uid)
+                        except Exception:pass
                     status='sent';error=''
                 except Exception as exc:
                     status='failed';error=exc.detail if isinstance(exc,HTTPException) and isinstance(exc.detail,str) else 'Provider delivery failed; check Resend dashboard';failed+=1

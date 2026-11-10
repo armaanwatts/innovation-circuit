@@ -28,8 +28,8 @@ def public_id(path):
 
 def persist(path):
     if not cloud_enabled(): return
-    import cloudinary.uploader
     try:
+        import cloudinary.uploader
         cloudinary.uploader.upload(str(path),public_id=public_id(path),resource_type='raw',
             type='authenticated',overwrite=True,unique_filename=False,timeout=30)
     except Exception:

@@ -31,3 +31,10 @@ def send(to,subject,body,*,idempotency_key=None):
     except HTTPException:raise
     except Exception:
         raise HTTPException(503,'Email provider could not accept this message; please retry') from None
+
+    provider_id=response.json()['id']
+    try:
+        from .mail_receipts import accepted
+        accepted(provider_id,to,subject)
+    except Exception:pass # Diagnostics must not turn an accepted message into a send failure.
+    return provider_id
