@@ -10,14 +10,14 @@ from fastapi.responses import StreamingResponse,FileResponse
 from PIL import Image
 from reportlab.pdfgen import canvas
 from sqlalchemy import select,delete
-from .core import DB,ROOT,PUB,hid,new_id,utc,enqueue,audit
+from .core import DB,ROOT,PUB,hid,new_id,utc,enqueue,audit,permitted
 from .models import Event,Registration,Certificate,CertificateTemplate,CertificateFieldLayout,CertificateFieldValues,CertificateIssuedArchive
 from .public import event_or_404
 from .admin import event_access
 router=APIRouter(prefix='/api',tags=['certificates'])
 PRIVATE=ROOT/'data'/'certificates';PRIVATE.mkdir(parents=True,exist_ok=True)
 
-def checked(e,r):return r.event_id==e.id and r.checked_in_at is not None
+def checked(e,r):return r.event_id==e.id and r.checked_in_at is not None and r.status=='checked_in'
 @router.post('/admin/events/{slug}/certificate-template')
 async def upload_template(slug:str,req:Request,file:UploadFile=File(...),name_y:int=Form(52)):
  if name_y<15 or name_y>85:raise HTTPException(400,'Name placement must be between 15% and 85%')
@@ -177,10 +177,13 @@ def token_valid(code,token):
 @router.get('/admin/events/{slug}/certificates')
 def list_certs(slug:str,req:Request):
  with DB() as s:
-  e=event_or_404(s,slug,False);event_access(req,s,e,'certificates.draft')
+  e=event_or_404(s,slug,False);actor=event_access(req,s,e,'certificates.draft')
   template=s.get(CertificateTemplate,e.id)
   certs=s.scalars(select(Certificate).where(Certificate.event_id==e.id)).all()
-  return {'template':{'filename':template.filename,'name_y':template.name_y} if template else None,
+  attendees=s.scalars(select(Registration).where(Registration.event_id==e.id,Registration.status=='checked_in',Registration.checked_in_at.is_not(None)).order_by(Registration.name,Registration.reference)).all()
+  return {'checked_in':[{'reference':r.reference,'name':r.name,'checked_in_at':r.checked_in_at.isoformat()} for r in attendees],
+   'can_issue':any(permitted(s,actor.id,'certificates.issue',k,v) for k,v in [('society','*'),('division',e.division),('event',e.slug)]),
+   'template':{'filename':template.filename,'name_y':template.name_y} if template else None,
    'fields':layout_for(s,e.id),
    'certificates':[{'code':c.code,'reference':c.reference,'kind':c.kind,'status':c.status,'name':s.get(Registration,c.reference).name} for c in certs]}
 from pydantic import BaseModel,Field
@@ -213,10 +216,11 @@ def preview(code:str,req:Request):
 @router.post('/admin/certificates/{code}/issue')
 def issue(code:str,req:Request):
  with DB() as s:
-  c=s.scalar(select(Certificate).where(Certificate.code==code))
+  c=s.scalar(select(Certificate).where(Certificate.code==code).with_for_update())
   if not c:raise HTTPException(404,'Certificate not found')
   e=s.get(Event,c.event_id);actor=event_access(req,s,e,'certificates.issue')
   if c.status!='draft':raise HTTPException(409,'Only draft certificates can be issued')
+  if not checked(e,s.get(Registration,c.reference)):raise HTTPException(409,'This attendee no longer has a valid check-in')
   final_pdf=generate_pdf(s,c,for_issuance=True)
   path=PRIVATE/(new_id()+'.pdf');path.write_bytes(final_pdf.getvalue());storage.persist(path)
   s.add(CertificateIssuedArchive(code=c.code,pdf_path=str(path)))
@@ -227,7 +231,7 @@ def issue(code:str,req:Request):
 @router.post('/admin/certificates/{code}/revoke')
 def revoke(code:str,req:Request):
  with DB() as s:
-  c=s.scalar(select(Certificate).where(Certificate.code==code))
+  c=s.scalar(select(Certificate).where(Certificate.code==code).with_for_update())
   if not c:raise HTTPException(404,'Certificate not found')
   e=s.get(Event,c.event_id);actor=event_access(req,s,e,'certificates.issue')
   if c.status!='issued':raise HTTPException(409,'Only issued certificates can be revoked')
@@ -235,7 +239,7 @@ def revoke(code:str,req:Request):
 @router.delete('/admin/certificates/{code}')
 def delete_draft(code:str,req:Request):
  with DB() as s:
-  c=s.scalar(select(Certificate).where(Certificate.code==code))
+  c=s.scalar(select(Certificate).where(Certificate.code==code).with_for_update())
   if not c:raise HTTPException(404,'Certificate not found')
   e=s.get(Event,c.event_id);actor=event_access(req,s,e,'certificates.draft')
   if c.status!='draft':raise HTTPException(409,'Issued certificates must be revoked, not deleted')

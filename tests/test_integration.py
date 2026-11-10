@@ -65,15 +65,27 @@ def test_everything():
   qr=Image.new('RGB',(1200,800),'white');b=io.BytesIO();qr.save(b,format='PNG')
   up=c.post('/api/admin/events/'+slug+'/certificate-template',headers=headers,files={'file':('clean-background.png',b.getvalue(),'image/png')},data={'name_y':'50'})
   assert up.status_code==200,up.text
+  certificate_roster=c.get('/api/admin/events/'+slug+'/certificates').json()
+  assert [r['reference'] for r in certificate_roster['checked_in']]==[first['reference']]
+  assert certificate_roster['can_issue'] is True
+  assert c.post('/api/admin/events/'+slug+'/certificates/draft',json={'reference':second['reference']},headers=headers).status_code==409
   draftcert=c.post('/api/admin/events/'+slug+'/certificates/draft',json={'reference':first['reference'],'kind':'Participation'},headers=headers)
   assert draftcert.status_code==200,draftcert.text
   certcode=draftcert.json()['code']
   assert c.get('/api/certificates/verify/'+certcode).json()['valid'] is False
   preview=c.get('/api/admin/certificates/'+certcode+'/preview')
   assert preview.status_code==200 and preview.content.startswith(b'%PDF')
+  with DB() as s:
+   r=s.get(Registration,first['reference']);r.status='cancelled';s.commit()
+  assert c.get('/api/admin/events/'+slug+'/certificates').json()['checked_in']==[]
+  assert c.post('/api/admin/certificates/'+certcode+'/issue',json={},headers=headers).status_code==409
+  with DB() as s:
+   r=s.get(Registration,first['reference']);r.status='checked_in';s.commit()
   issued=c.post('/api/admin/certificates/'+certcode+'/issue',json={},headers=headers)
   assert issued.status_code==200,issued.text
   assert c.get('/api/certificates/verify/'+certcode).json()['valid'] is True
+  assert c.post('/api/admin/certificates/'+certcode+'/issue',json={},headers=headers).status_code==409
+  assert c.get('/api/admin/events/'+slug+'/certificates').json()['certificates'][0]['status']=='issued'
   person=c.post('/api/admin/people',json={'name':'Event Staff','email':'staff@york.ac.uk','password':'staffpassword-123456','role':'checkin_staff'},headers=headers)
   assert person.status_code==200,person.text
   uid=person.json()['id']

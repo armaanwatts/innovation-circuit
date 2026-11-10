@@ -1,14 +1,16 @@
 """Private, scoped event expense ledger. Existing payment settlement stays separate."""
-import csv,io,json,uuid
+import csv,io,json,uuid,re
 from datetime import date
 from decimal import Decimal
 from typing import Literal
-from fastapi import APIRouter,Request,HTTPException
-from fastapi.responses import Response
+from fastapi import APIRouter,Request,HTTPException,UploadFile,File
+from fastapi.responses import Response,FileResponse
 from pydantic import BaseModel,Field
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
-from .core import DB,new_id,utc,aware,audit,permitted,require
+from . import storage
+from PIL import Image,ImageOps,UnidentifiedImageError
+from .core import ROOT,DB,new_id,utc,aware,audit,permitted,require
 from .models import SiteContent,Registration,TicketCategory,Event
 from .public import event_or_404
 from .admin import event_access
@@ -94,7 +96,9 @@ def edit_expense(slug:str,id:str,p:ExpenseIn,req:Request):
   e=expense_scope(s,slug);u=expense_access(req,s,e,'finance.manage');r=get_expense(s,e,id);check_version(req,r)
   old=json.loads(r.draft_json)
   if old['status']=='void':raise HTTPException(409,'Voided expenses cannot be edited')
-  d=expense_data(p,e);r.draft_json=json.dumps(d);r.updated_at=utc();r.updated_by=u.id
+  d=expense_data(p,e)
+  if old.get('receipt_name'):d['receipt_name']=old['receipt_name']
+  r.draft_json=json.dumps(d);r.updated_at=utc();r.updated_by=u.id
   history=SiteContent(id=new_id(),kind='expense_revision',slug=new_id(),status='draft',draft_json=json.dumps({'expense_id':id,'event_id':e.id,'before':old,'after':d}),updated_by=u.id);s.add(history)
   audit(s,u.id,'expense.edited',id,{'event':e.slug,'fields':[k for k in d if d[k]!=old.get(k)]});s.commit();return record(r)
 
@@ -169,3 +173,55 @@ def export_all_expenses(req:Request):
    writer.writerow([csv_safe(v) for v in ['Event' if eid else 'General society',events.get(eid,'Archived event') if eid else '',d['id'],d['incurred_on'],d['title'],d['category'],f"{d['amount_paise']/100:.2f}",d['status'],d['vendor'],d['paid_by'],d['payment_method'],d['reference'],d['notes']]])
   audit(s,u.id,'expense.exported','society-all',{'rows':len(items)});s.commit()
   return Response('\ufeff'+out.getvalue(),media_type='text/csv; charset=utf-8',headers={'Content-Disposition':'attachment; filename="society-all-expenses.csv"','Cache-Control':'no-store'})
+
+RECEIPTS=ROOT/'data'/'expense-receipts'
+def receipt_row(s,e,id,req,cap):
+ u=expense_access(req,s,e,cap);r=get_expense(s,e,id)
+ return u,r
+
+def save_receipt(slug,id,req,file):
+ with DB() as s:
+  e=expense_scope(s,slug);u,r=receipt_row(s,e,id,req,'finance.manage');check_version(req,r)
+  d=json.loads(r.draft_json)
+  if d['status']=='void':raise HTTPException(409,'Voided expenses cannot be edited')
+  raw=file.file.read(6*1024*1024+1)
+  if len(raw)>6*1024*1024:raise HTTPException(413,'Maximum receipt image size is 6 MB')
+  try:
+   with Image.open(io.BytesIO(raw)) as im:
+    if im.format not in ('JPEG','PNG','WEBP'):raise HTTPException(415,'Use JPEG, PNG or WebP')
+    if im.width*im.height>16_000_000:raise HTTPException(413,'Maximum image size is 16 megapixels')
+    im=ImageOps.exif_transpose(im);im.thumbnail((2400,2400));out=io.BytesIO();im.convert('RGB').save(out,format='WEBP',quality=90)
+  except (UnidentifiedImageError,ValueError,OSError,Image.DecompressionBombError):raise HTTPException(415,'Invalid receipt image')
+  name=uuid.uuid4().hex+'.webp';RECEIPTS.mkdir(parents=True,exist_ok=True);path=RECEIPTS/name;path.write_bytes(out.getvalue())
+  try:storage.persist(path)
+  except Exception:path.unlink(missing_ok=True);raise
+  d['receipt_name']=name;r.draft_json=json.dumps(d);r.updated_at=utc();r.updated_by=u.id
+  audit(s,u.id,'expense.receipt_updated',id,{'event':e.slug});s.commit();return record(r)
+
+def view_receipt(slug,id,req):
+ with DB() as s:
+  e=expense_scope(s,slug);u,r=receipt_row(s,e,id,req,'finance.view');name=json.loads(r.draft_json).get('receipt_name','')
+  if not re.fullmatch(r'[a-f0-9]{32}\.webp',name):raise HTTPException(404,'Receipt image not found')
+  path=RECEIPTS/name
+  if not storage.exists(path):raise HTTPException(404,'Receipt image not found')
+  return FileResponse(storage.local_path(path),media_type='image/webp',headers={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'})
+
+def remove_receipt(slug,id,req):
+ with DB() as s:
+  e=expense_scope(s,slug);u,r=receipt_row(s,e,id,req,'finance.manage');check_version(req,r);d=json.loads(r.draft_json)
+  if d['status']=='void':raise HTTPException(409,'Voided expenses cannot be edited')
+  d.pop('receipt_name',None);r.draft_json=json.dumps(d);r.updated_at=utc();r.updated_by=u.id
+  audit(s,u.id,'expense.receipt_removed',id,{'event':e.slug});s.commit();return record(r)
+
+@router.post('/events/{slug}/expenses/{id}/receipt')
+def event_receipt_upload(slug:str,id:str,req:Request,file:UploadFile=File(...)):return save_receipt(slug,id,req,file)
+@router.get('/events/{slug}/expenses/{id}/receipt')
+def event_receipt_view(slug:str,id:str,req:Request):return view_receipt(slug,id,req)
+@router.delete('/events/{slug}/expenses/{id}/receipt')
+def event_receipt_remove(slug:str,id:str,req:Request):return remove_receipt(slug,id,req)
+@router.post('/finance/general/expenses/{id}/receipt')
+def general_receipt_upload(id:str,req:Request,file:UploadFile=File(...)):return save_receipt(None,id,req,file)
+@router.get('/finance/general/expenses/{id}/receipt')
+def general_receipt_view(id:str,req:Request):return view_receipt(None,id,req)
+@router.delete('/finance/general/expenses/{id}/receipt')
+def general_receipt_remove(id:str,req:Request):return remove_receipt(None,id,req)
