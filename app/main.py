@@ -60,7 +60,14 @@ app.include_router(event_people_router)
 app.mount('/site-assets',StaticFiles(directory=str(ROOT/'static'/'cms')),name='site-cms-assets')
 app.mount('/assets',StaticFiles(directory=str(ROOT/'static'/'assets')),name='assets')
 @app.get('/',include_in_schema=False)
-def home():return FileResponse(ROOT/'static'/'index.html')
+def home():
+ from fastapi.responses import HTMLResponse
+ # Each deployment must load its current CMS bundle, including existing browsers.
+ version=os.getenv('RENDER_GIT_COMMIT','20261110-poster')
+ source=(ROOT/'static'/'index.html').read_text(encoding='utf-8')
+ for asset in ('site.js','site.css'):
+  source=source.replace('/site-assets/'+asset+'?v=20261107','/site-assets/'+asset+'?v='+version)
+ return HTMLResponse(source,headers={'Cache-Control':'no-store'})
 @app.get('/events',include_in_schema=False)
 def events():return FileResponse(ROOT/'static'/'events'/'index.html')
 @app.get('/admin',include_in_schema=False)
