@@ -16,13 +16,13 @@
   const projs=$('#projects .projects-grid');
   if(projs && managed.project){
     projs.replaceChildren();
-    for(const p of data.project||[]){
+    for(const p of (data.project||[]).filter(x=>x.homepage!==false)){
       const card=make('article','project-tile ic-managed-project');
       const top=make('div','project-top'),type=make('span','project-type',p.category||'STUDENT PROJECT');top.append(type,make('span','', '↗'));
       const body=make('div','');body.append(make('span','project-state',p.status||'IN PROGRESS'),make('h3','',p.title||'Project'),make('p','',p.description||''));
       if(p.contributors)body.append(make('p','', 'Team: '+p.contributors));
       if(p.image_url){const image=make('img','project-cover-image');image.src=p.image_url;image.alt=p.title||'Project image';image.loading='lazy';card.append(top,image)}else card.append(top,make('div','project-emblem','✳'));
-      if(p.url){const link=make('a','', 'Explore project ↗');link.href=p.url;link.target='_blank';link.rel='noopener noreferrer';body.append(link)}
+      if(p.slug){const link=make('a','', 'Explore project ↗');link.href='/projects/'+encodeURIComponent(p.slug);body.append(link)}
       card.append(body);projs.append(card)
     }
     if(!data.project?.length)projs.append(make('p','lead','No projects are currently published.'));
@@ -40,3 +40,21 @@
   }
   // The original carousel script already consumes /data/members.json and /data/faculty.json.
 })();
+
+(async()=>{
+ const make=(tag,text)=>{const n=document.createElement(tag);if(text)n.textContent=text;return n};
+ const link=(label,url)=>{const a=make('a',label);a.href=url;return a};
+ const section=make('section');section.id='community-highlights';section.style.cssText='max-width:1180px;margin:50px auto;padding:28px';
+ const heading=make('h2','People & moments');section.append(heading);
+ const nav=make('nav');nav.style.cssText='display:flex;gap:24px;margin:20px 0';nav.append(link('Meet our people ↗','/people'),link('Explore the gallery ↗','/gallery'),link('Projects ↗','/projects'),link('Student stories ↗','/stories'),link('Divisions ↗','/divisions'));section.append(nav);
+ (document.querySelector('footer')||document.body.lastElementChild)?.before(section);
+ try{const response=await fetch('/api/community?homepage=true');if(!response.ok)return;const entries=await response.json();const grid=make('div');grid.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:24px';for(const d of entries.slice(0,12)){const tile=link('',['person','project'].includes(d.kind)?(d.page_url||d.url):'/gallery'+(d.event_slug?'?event='+encodeURIComponent(d.event_slug):''));tile.style.cssText='display:block;border:1px solid #8885;border-radius:20px;overflow:hidden;text-decoration:none;color:inherit';if(d.image_url){const img=make('img');img.src=d.image_url;img.alt=d.alt||d.name||'';img.loading='lazy';img.style.cssText='width:100%;height:240px;object-fit:cover';tile.append(img)}const name=make('h3',d.name||d.title);name.style.padding='16px';tile.append(name);grid.append(tile)}section.append(grid)}catch{const note=make('p','Visit our people and gallery pages to explore the community.');section.append(note)}
+})();
+(async()=>{try{const response=await fetch('/api/community?kind=person');if(!response.ok)return;const rows=await response.json();const profiles=new Map(rows.map(x=>[x.name.trim().toLowerCase(),x.url]));function target(card){return profiles.get(card.querySelector('.member-name')?.textContent.trim().toLowerCase())}document.addEventListener('click',event=>{const card=event.target.closest('.member-card');if(!card)return;const url=target(card);if(url){event.preventDefault();event.stopImmediatePropagation();location.href=url}},true);function label(){document.querySelectorAll('.member-card').forEach(card=>{if(target(card)){card.title='View full profile';card.setAttribute('aria-label','View profile: '+card.querySelector('.member-name').textContent)}})}label();new MutationObserver(label).observe(document.body,{childList:true,subtree:true})}catch{}})();
+
+{const script=document.createElement('script');script.src='/site-assets/video-player.js';script.defer=true;document.body.append(script)}
+(async()=>{try{const response=await fetch('/data/social.json');if(!response.ok)return;const data=await response.json();if(!data.posts?.length)return;const host=document.getElementById('social-posts');if(!host)return;host.replaceChildren();host.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:20px';for(const post of data.posts){const a=document.createElement('a');a.href=post.url;a.target='_blank';a.rel='noopener noreferrer';a.style.cssText='padding:20px;border:1px solid #8885;border-radius:20px;display:block';if(post.image_url){const image=document.createElement('img');image.src=post.image_url;image.alt=post.title;image.loading='lazy';image.style.cssText='width:100%;height:220px;object-fit:cover;border-radius:12px';a.append(image)}const h=document.createElement('h3');h.textContent=post.title;const p=document.createElement('p');p.textContent=post.caption?.replace(/^ICRICH1:/,'').replace(/<[^>]*>/g,' ')||'';const label=document.createElement('small');label.textContent='View on '+post.platform+' ↗';a.append(h,p,label);host.append(a)}}catch{}})();
+
+(async()=>{try{const r=await fetch('/api/site/public');if(!r.ok)return;const data=await r.json();const settings=Object.fromEntries((data.settings||[]).map(x=>[x.key,x.value]));for(const[key,selectors]of Object.entries({hero_headline:['.hero h1','.copy h1'],hero_eyebrow:['.hero .eyebrow','.copy .eyebrow'],hero_lead:['.hero .lead','.copy .sub']})){if(settings[key]!==undefined){const element=selectors.map(q=>document.querySelector(q)).find(Boolean);if(element)element.textContent=settings[key]}}if(settings.hero_cta_url){const link=document.querySelector('.hero .btn,.copy .btn');if(link){link.href=settings.hero_cta_url;if(settings.hero_cta_label)link.textContent=settings.hero_cta_label}}if(settings.homepage_sections!==undefined){const shown=new Set(settings.homepage_sections.split(',').map(x=>x.trim()));for(const id of ['about','members','faculty','projects','events','social','contact','community-highlights','disciplines','join','believe','moments']){const node=document.getElementById(id);if(node)node.hidden=!shown.has(id)}}}catch{}})();
+
+(async()=>{try{const r=await fetch('/api/community?kind=gallery&homepage=true');if(!r.ok)return;const rows=await r.json();const section=document.getElementById('moments');if(!rows.length||!section)return;let grid=document.getElementById('cms-home-gallery');if(!grid){grid=document.createElement('div');grid.id='cms-home-gallery';grid.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:20px;margin-top:25px';section.append(grid)}for(const d of rows){const figure=document.createElement('figure'),img=document.createElement('img'),caption=document.createElement('figcaption');img.src=d.image_url;img.srcset=d.image_url+'?w=360 360w, '+d.image_url+'?w=720 720w, '+d.image_url+'?w=1440 1440w';img.sizes='(max-width:620px) 100vw, 33vw';img.alt=d.alt||d.title;img.loading='lazy';img.style.cssText='width:100%;height:280px;object-fit:cover;border-radius:20px';caption.textContent=d.title;figure.style.margin='0';figure.append(img,caption);grid.append(figure)}}catch{}})();

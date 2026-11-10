@@ -58,7 +58,7 @@ def admin_list(slug: str, req: Request):
 
 
 @router.post('/api/admin/events/{slug}/media')
-async def upload_media(slug: str, req: Request, file: UploadFile = File(...),
+def upload_media(slug: str, req: Request, file: UploadFile = File(...),
                        kind: str = Form('gallery'), caption: str = Form(''),
                        alt_text: str = Form(''), consent_confirmed: bool = Form(False)):
     if kind not in ('cover', 'gallery'):
@@ -67,8 +67,8 @@ async def upload_media(slug: str, req: Request, file: UploadFile = File(...),
         raise HTTPException(400, 'Confirm you have publication rights and necessary photo consent')
     if len(caption) > 300 or len(alt_text) > 300:
         raise HTTPException(400, 'Caption and description must each be under 300 characters')
-    raw = await file.read(MAX_UPLOAD + 1)
-    await file.close()
+    raw = file.file.read(MAX_UPLOAD + 1)
+    file.file.close()
     if len(raw) > MAX_UPLOAD:
         raise HTTPException(413, 'Maximum photo size is 8 MB')
     try:

@@ -50,7 +50,7 @@ def as_public_event(s:Session,e:Event,private=False):
   'tickets':[{'id':t.id,'name':t.name,'description':t.description,'price':t.price/100,'capacity':t.capacity,'remaining':max(0,t.capacity-count_seats(s,e.id,t.id)), 'payment_method':t.payment_method} for t in tt]}
 
 @router.get('/health')
-def health():return {'ok':True}
+def health():return {'ok':True,'release':'cms-media-20261110-v2'}
 @router.get('/events')
 def get_events():
  with DB() as s:
@@ -114,7 +114,7 @@ def issue_code(email:str,purpose:str,context:str,request:Request):
   return {'challenge_id':challenge.id,'id':challenge.id,'message':'Verification code sent'}
 
 def consume_code(s:Session,p:VerifyOTP,purpose:str):
- c=s.get(OTP,p.challenge_id)
+ c=s.scalar(select(OTP).where(OTP.id==p.challenge_id).with_for_update())
  if not c or c.purpose!=purpose or c.used or not unexpired(c.expires_at):raise HTTPException(400,'Code expired or unavailable')
  c.attempts+=1
  if c.attempts>5:

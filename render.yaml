@@ -39,3 +39,11 @@ services:
         value: Innovation Circuit
       - key: SMTP_REPLY_TO
         value: innovation.circuit@mumbai.york.ac.uk
+      - key: RESEND_WEBHOOK_SECRET
+        sync: false
+      - key: VIDEO_MAX_MB
+        value: "50"
+      - key: VIDEO_MAX_SECONDS
+        value: "600"
+      - key: VIDEO_DIRECT_HOSTS
+        value: res.cloudinary.com
