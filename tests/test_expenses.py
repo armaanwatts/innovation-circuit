@@ -49,6 +49,26 @@ def test_private_scoped_expenses_budget_versions_exports_and_totals():
   assert root.post(base+'/expenses/'+pending['id']+'/void',headers={**h,'X-Content-Version':pending['version']}).status_code==200
   summary=root.get(base+'/expenses').json()['summary'];assert summary['total_paise']==130000 and summary['pending_paise']==0
   assert root.post('/api/admin/site/items/'+row['id']+'/publish',headers=h).status_code==404
+  general='/api/admin/finance/general/expenses'
+  assert scoped.get('/api/admin/finance/overview').status_code==403
+  assert scoped.get(general).status_code==403
+  assert viewer.post(general,headers=vh,json=payload).status_code==403
+  g=root.post(general,headers=h,json={**payload,'amount':'250.50','category':'Subscriptions & software','request_id':str(uuid.uuid4())});assert g.status_code==200,g.text
+  general_row=g.json();assert general_row['event_id'] is None
+  other=root.post('/api/admin/events/other-event/expenses',headers=h,json={**payload,'amount':'100.00','request_id':str(uuid.uuid4())});assert other.status_code==200
+  overview=viewer.get('/api/admin/finance/overview').json()
+  assert overview['general_paise']==25050 and overview['events_paise']==140000 and overview['total_paise']==165050
+  assert overview['total_paise']==overview['paid_paise']+overview['pending_paise']
+  combined=viewer.get('/api/admin/finance/expenses.csv');assert combined.status_code==200 and 'General society' in combined.text and '250.50' in combined.text and '1300.00' in combined.text
+  assert scoped.get('/api/admin/finance/expenses.csv').status_code==403
+  assert len(root.get(general).json()['items'])==1
+  assert len(root.get(base+'/expenses').json()['items'])==2
+  assert 'general-society-expenses.csv' in root.get('/api/admin/finance/general/expenses.csv').headers['content-disposition']
+  edit=root.put(general+'/'+general_row['id'],headers={**h,'X-Content-Version':general_row['version']},json={**payload,'amount':'300.00'});assert edit.status_code==200
+  assert root.put(general+'/'+general_row['id'],headers={**h,'X-Content-Version':general_row['version']},json=payload).status_code==409
+  assert root.put(general+'/'+row['id'],headers={**h,'X-Content-Version':row['version']},json=payload).status_code==404
+  assert root.post(general+'/'+general_row['id']+'/void',headers={**h,'X-Content-Version':edit.json()['version']}).status_code==200
+  assert root.get('/api/admin/finance/overview').json()['total_paise']==140000
   assert row['id'] not in str(public.get('/api/site/public').json())
   assert 'Private financial note' not in str(public.get('/api/community').json())
   assert 'Private financial note' not in root.get('/api/admin/audit').text
