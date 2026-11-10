@@ -504,8 +504,8 @@ function siteEditor(item){
  $('#siteEditor').innerHTML=`<div class="panel" style="margin-top:14px"><div class="spread"><div><span class="eyebrow">${edit?'EDIT ENTRY':'NEW CONTENT'}</span><h3 style="margin-top:8px">${esc(siteLabels[siteKind])}</h3></div><button class="btn tiny" id="siteClose">Close editor</button></div>
  <form id="siteForm" class="stack" style="margin-top:18px"><div class="field"><label>Public identifier (slug)</label><input class="input" id="siteSlug" name="slug" ${edit?'readonly':''} value="${esc(item?.slug||'')}" placeholder="short-unique-name" required pattern="[a-z0-9]+(-[a-z0-9]+)*"><small class="help">Lowercase letters and hyphens. Fixed after creation.</small></div>
  <div class="cols" style="align-items:start;gap:12px"></div>
- <div class="actions" style="flex-wrap:wrap;margin-top:14px"><button type="submit" class="btn primary">${edit?'Save draft changes':'Create draft'}</button>${edit?`<button type="button" class="btn" id="sitePublish">Publish to main website</button><button type="button" class="btn" id="siteArchive">Remove from public site</button>${item.status==='draft'?'<button type="button" class="btn danger" id="siteDelete">Delete draft</button>':''}`:''}</div>
- <p class="help" style="margin-top:10px">Only published content is public. Previously published text remains visible while you edit the draft.</p></form></div>`;
+ <div class="actions" style="flex-wrap:wrap;margin-top:14px"><button type="submit" class="btn primary">${edit?'Save draft changes':'Create draft'}</button>${edit?`<button type="button" class="btn" id="sitePublish">Save & publish to main website</button><button type="button" class="btn" id="siteArchive">Remove from public site</button>${item.status==='draft'?'<button type="button" class="btn danger" id="siteDelete">Delete draft</button>':''}`:''}</div>
+ <p class="help" style="margin-top:10px">Only published content is public. The published version stays visible while you edit. Selecting a photo shows a preview; Save uploads it, and Save & publish updates the website.</p></form></div>`;
  // Build the field grid explicitly (the top-level renderer is kept in one place).
  const cols=$('#siteForm .cols');cols.innerHTML=`<div class="stack">${fields.slice(0,Math.ceil(fields.length/2)).map(renderSiteField).join('')}</div><div class="stack">${fields.slice(Math.ceil(fields.length/2)).map(renderSiteField).join('')}</div>`;
  function renderSiteField([key,label,type]){
@@ -516,23 +516,34 @@ function siteEditor(item){
   else if(type==='setting')input=`<select class="input" name="${key}">${['hero_headline','hero_eyebrow','hero_lead','hero_cta_label','hero_cta_url','homepage_sections','about_lead','about_support','leadership_intro','faculty_intro','projects_intro','social_intro','instagram_url','linkedin_url'].map(x=>`<option value="${x}" ${val===x?'selected':''}>${x.replaceAll('_',' ')}</option>`).join('')}</select>`;
   else input=`<input class="input" name="${key}" type="${type==='number'?'number':'text'}" ${type==='number'?'min="0" max="999"':''} value="${esc(val)}">`;
   const photo=['image_url','photo_url'].includes(key);
-  return `<div class="field"><label>${esc(label)}</label>${input}${photo?`<div class="row" style="gap:8px;margin-top:7px;align-items:center;flex-wrap:wrap"><input type="file" class="input" accept="image/png,image/jpeg,image/webp" data-sitefile="${key}" style="max-width:310px"><button class="btn tiny" type="button" data-siteupload="${key}">Upload image</button></div>${val?`<img src="${esc(val)}" alt="Current image" style="max-width:170px;max-height:130px;object-fit:cover;margin-top:7px;border-radius:8px" loading="lazy">`:''}`:''}</div>`;
+  return `<div class="field"><label>${esc(label)}</label>${input}${photo?`<div class="row" style="gap:8px;margin-top:7px;align-items:center;flex-wrap:wrap"><input type="file" class="input" accept="image/png,image/jpeg,image/webp" data-sitefile="${key}" style="max-width:310px"><button class="btn tiny" type="button" data-siteupload="${key}">Upload image</button></div>${val?`<img src="${esc(val)}" data-sitepreview="${key}" alt="Current image" style="max-width:170px;max-height:130px;object-fit:cover;margin-top:7px;border-radius:8px" loading="lazy">`:''}`:''}</div>`;
  }
  $('#siteClose').onclick=()=>{$('#siteEditor').innerHTML='';siteActive=''};
  if(!edit){const nameField=$('#siteForm [name="title"]')||$('#siteForm [name="name"]')||$('#siteForm [name="label"]');nameField?.addEventListener('input',()=>{$('#siteSlug').value=siteSlug(nameField.value)})}
+ let imageUploads=new Map();
+ document.querySelectorAll('#siteForm [data-sitefile]').forEach(input=>input.addEventListener('change',()=>{
+  const file=input.files?.[0];if(!file)return;const field=input.closest('.field');let preview=field.querySelector('[data-sitepreview]');if(!preview){preview=document.createElement('img');preview.dataset.sitepreview=input.dataset.sitefile;preview.style.cssText='max-width:220px;max-height:200px;object-fit:contain;margin-top:10px;border-radius:10px';field.append(preview)}
+  if(preview.dataset.objectUrl)URL.revokeObjectURL(preview.dataset.objectUrl);const url=URL.createObjectURL(file);preview.src=url;preview.dataset.objectUrl=url;preview.alt='Selected replacement photo — save and publish to update the website';
+ }));
+ async function uploadSitePhoto(key){
+  const input=$(`#siteForm [data-sitefile="${key}"]`),file=input?.files?.[0];if(!file||imageUploads.get(key)===file)return;
+  const body=new FormData();body.append('file',file);const result=await api('/admin/site/media',{method:'POST',body});$(`#siteForm [name="${key}"]`).value=result.url;imageUploads.set(key,file);
+ }
  document.querySelectorAll('[data-siteupload]').forEach(b=>b.onclick=async()=>{
-  const key=b.dataset.siteupload;const file=$(`#siteForm [data-sitefile="${key}"]`)?.files[0];if(!file)return toast('Select an image first',true);
-  const body=new FormData();body.append('file',file);
-  try{const result=await api('/admin/site/media',{method:'POST',body});$(`#siteForm [name="${key}"]`).value=result.url;toast('Image uploaded — save the draft to keep it')}catch(e){toast(e.message,true)}
+  const key=b.dataset.siteupload;if(!$(`#siteForm [data-sitefile="${key}"]`)?.files?.[0])return toast('Select an image first',true);
+  b.disabled=true;try{await uploadSitePhoto(key);toast('Photo uploaded. Save the draft or use Save & publish.')}catch(e){toast(e.message,true)}finally{b.disabled=false}
  });
+ async function saveSiteEntry(){
+  for(const input of document.querySelectorAll('#siteForm [data-sitefile]'))await uploadSitePhoto(input.dataset.sitefile);
+  const form=$('#siteForm'),raw=Object.fromEntries(new FormData(form));delete raw.slug;const payload={kind:siteKind,slug:form.elements.slug.value.trim(),data:raw};
+  const saved=item?await put('/admin/site/items/'+item.id,payload):await post('/admin/site/items',payload);item=saved;siteActive=saved.id;return saved;
+ }
  $('#siteForm').onsubmit=async ev=>{ev.preventDefault();const submit=ev.target.querySelector('button[type=submit]');submit.disabled=true;try{
-  const raw=Object.fromEntries(new FormData(ev.target));delete raw.slug;
-  const payload={kind:siteKind,slug:ev.target.elements.slug.value.trim(),data:raw};
-  const saved=item?await put('/admin/site/items/'+item.id,payload):await post('/admin/site/items',payload);
-  siteActive=saved.id;toast('Draft saved. Publish when ready.');await websitePage();
+  await saveSiteEntry();toast('Draft and selected photo saved. Publish when ready.');await websitePage();
  }catch(e){toast(e.message,true)}finally{submit.disabled=false}};
  if(!edit)return;
- $('#sitePublish').onclick=async()=>{if(!confirm('Publish this entry to the public website now? Save draft edits first.'))return;try{await api('/admin/site/items/'+item.id+'/publish',{method:'POST',headers:{'X-Content-Version':item.updated_at},body:'{}'});toast('Published to main website');await websitePage()}catch(e){toast(e.message,true)}};
+ $('#sitePublish').onclick=async ev=>{if(!confirm('Save these details and the selected photo, then publish them to the website?'))return;const button=ev.currentTarget;button.disabled=true;const submit=$('#siteForm button[type=submit]');submit.disabled=true;
+ try{const saved=await saveSiteEntry();await api('/admin/site/items/'+saved.id+'/publish',{method:'POST',headers:{'X-Content-Version':saved.updated_at},body:'{}'});toast('Details and photo published to main website');await websitePage()}catch(e){toast(e.message,true)}finally{button.disabled=false;submit.disabled=false}};
  $('#siteArchive').onclick=async()=>{if(!confirm('Hide this entry from the public website? The record will remain editable.'))return;try{await post('/admin/site/items/'+item.id+'/archive',{});toast('Entry archived');await websitePage()}catch(e){toast(e.message,true)}};
  if($('#siteDelete'))$('#siteDelete').onclick=async()=>{if(!confirm('Delete this unissued draft?'))return;try{await del('/admin/site/items/'+item.id);siteActive='';toast('Draft deleted');await websitePage()}catch(e){toast(e.message,true)}};
 }
