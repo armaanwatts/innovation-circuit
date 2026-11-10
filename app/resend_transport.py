@@ -23,7 +23,11 @@ def send(to,subject,body,*,idempotency_key=None):
     if idempotency_key:headers['Idempotency-Key']=idempotency_key
     try:
         response=httpx.post('https://api.resend.com/emails',json=payload,headers=headers,timeout=10)
+        if response.status_code>=400:
+            reason={401:'Email API credential is invalid',403:'Email sender or recipient is not authorised; verify your Resend domain',422:'Email provider rejected message configuration',429:'Email provider rate limit reached'}.get(response.status_code,'Email provider temporarily unavailable')
+            raise HTTPException(503,reason)
         response.raise_for_status()
         if not response.json().get('id'):raise ValueError('Missing acceptance ID')
+    except HTTPException:raise
     except Exception:
         raise HTTPException(503,'Email provider could not accept this message; please retry') from None

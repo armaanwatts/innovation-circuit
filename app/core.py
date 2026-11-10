@@ -38,6 +38,7 @@ PUB=(os.getenv('PUBLIC_BASE_URL') or os.getenv('RENDER_EXTERNAL_URL') or 'http:/
 COOKIE_SECURE=os.getenv('COOKIE_SECURE','true').lower()=='true'
 
 CAPABILITIES={
+ 'projects.edit':'Edit project pages','profiles.edit':'Edit public people profiles','gallery.edit':'Edit website and event galleries',
  'events.create':'Create events','events.edit':'Edit assigned events','events.publish':'Publish events','events.archive':'Archive events','events.delete':'Remove and restore events',
  'registrations.view':'View attendees','registrations.export':'Export attendee records','registrations.manage':'Manage event registrations',
  'checkin.access':'Check in participants','checkin.offline':'Offline check-in','certificates.draft':'Prepare certificates',

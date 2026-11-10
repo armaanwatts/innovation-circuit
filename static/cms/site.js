@@ -22,7 +22,7 @@
       const body=make('div','');body.append(make('span','project-state',p.status||'IN PROGRESS'),make('h3','',p.title||'Project'),make('p','',p.description||''));
       if(p.contributors)body.append(make('p','', 'Team: '+p.contributors));
       if(p.image_url){const image=make('img','project-cover-image');image.src=p.image_url;image.alt=p.title||'Project image';image.loading='lazy';card.append(top,image)}else card.append(top,make('div','project-emblem','✳'));
-      if(p.url){const link=make('a','', 'Explore project ↗');link.href=p.url;link.target='_blank';link.rel='noopener noreferrer';body.append(link)}
+      if(p.slug){const link=make('a','', 'Explore project ↗');link.href='/projects/'+encodeURIComponent(p.slug);body.append(link)}
       card.append(body);projs.append(card)
     }
     if(!data.project?.length)projs.append(make('p','lead','No projects are currently published.'));
@@ -40,3 +40,17 @@
   }
   // The original carousel script already consumes /data/members.json and /data/faculty.json.
 })();
+
+(async()=>{
+ const make=(tag,text)=>{const n=document.createElement(tag);if(text)n.textContent=text;return n};
+ const link=(label,url)=>{const a=make('a',label);a.href=url;return a};
+ const section=make('section');section.id='community-highlights';section.style.cssText='max-width:1180px;margin:50px auto;padding:28px';
+ const heading=make('h2','People & moments');section.append(heading);
+ const nav=make('nav');nav.style.cssText='display:flex;gap:24px;margin:20px 0';nav.append(link('Meet our people ↗','/people'),link('Explore the gallery ↗','/gallery'));section.append(nav);
+ (document.querySelector('footer')||document.body.lastElementChild)?.before(section);
+ try{const response=await fetch('/api/community?homepage=true');if(!response.ok)return;const entries=await response.json();const grid=make('div');grid.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:24px';for(const d of entries.slice(0,12)){const tile=link('',d.kind==='person'?d.url:'/gallery'+(d.event_slug?'?event='+encodeURIComponent(d.event_slug):''));tile.style.cssText='display:block;border:1px solid #8885;border-radius:20px;overflow:hidden;text-decoration:none;color:inherit';if(d.image_url){const img=make('img');img.src=d.image_url;img.alt=d.alt||d.name||'';img.loading='lazy';img.style.cssText='width:100%;height:240px;object-fit:cover';tile.append(img)}const name=make('h3',d.name||d.title);name.style.padding='16px';tile.append(name);grid.append(tile)}section.append(grid)}catch{const note=make('p','Visit our people and gallery pages to explore the community.');section.append(note)}
+})();
+(async()=>{try{const response=await fetch('/api/community?kind=person');if(!response.ok)return;const rows=await response.json();const profiles=new Map(rows.map(x=>[x.name.trim().toLowerCase(),x.url]));function target(card){return profiles.get(card.querySelector('.member-name')?.textContent.trim().toLowerCase())}document.addEventListener('click',event=>{const card=event.target.closest('.member-card');if(!card)return;const url=target(card);if(url){event.preventDefault();event.stopImmediatePropagation();location.href=url}},true);function label(){document.querySelectorAll('.member-card').forEach(card=>{if(target(card)){card.title='View full profile';card.setAttribute('aria-label','View profile: '+card.querySelector('.member-name').textContent)}})}label();new MutationObserver(label).observe(document.body,{childList:true,subtree:true})}catch{}})();
+
+{const script=document.createElement('script');script.src='/site-assets/video-player.js';script.defer=true;document.body.append(script)}
+(async()=>{try{const response=await fetch('/data/social.json');if(!response.ok)return;const data=await response.json();if(!data.posts?.length)return;const host=document.getElementById('social-posts');if(!host)return;host.replaceChildren();host.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:20px';for(const post of data.posts){const a=document.createElement('a');a.href=post.url;a.target='_blank';a.rel='noopener noreferrer';a.style.cssText='padding:20px;border:1px solid #8885;border-radius:20px;display:block';if(post.image_url){const image=document.createElement('img');image.src=post.image_url;image.alt=post.title;image.loading='lazy';image.style.cssText='width:100%;height:220px;object-fit:cover;border-radius:12px';a.append(image)}const h=document.createElement('h3');h.textContent=post.title;const p=document.createElement('p');p.textContent=post.caption?.replace(/^ICRICH1:/,'').replace(/<[^>]*>/g,' ')||'';const label=document.createElement('small');label.textContent='View on '+post.platform+' ↗';a.append(h,p,label);host.append(a)}}catch{}})();

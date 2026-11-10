@@ -114,7 +114,7 @@ def issue_code(email:str,purpose:str,context:str,request:Request):
   return {'challenge_id':challenge.id,'id':challenge.id,'message':'Verification code sent'}
 
 def consume_code(s:Session,p:VerifyOTP,purpose:str):
- c=s.get(OTP,p.challenge_id)
+ c=s.scalar(select(OTP).where(OTP.id==p.challenge_id).with_for_update())
  if not c or c.purpose!=purpose or c.used or not unexpired(c.expires_at):raise HTTPException(400,'Code expired or unavailable')
  c.attempts+=1
  if c.attempts>5:

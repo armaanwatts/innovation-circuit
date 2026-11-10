@@ -2,6 +2,7 @@
 All content shares existing administrator sessions, CSRF checks, role scopes and audit.
 """
 from . import storage
+from .richtext import clean_story
 import base64,io,json,re,uuid,html
 from functools import lru_cache
 from pathlib import Path
@@ -56,7 +57,7 @@ def cleaned(kind,data):
   if len(value)>maxlen:raise HTTPException(422,key+' is too long')
   if key in ('photo_url','image_url'):value=secure_url(value,True)
   if key in ('url','profile_url'):value=secure_url(value)
-  output[key]=value
+  output[key]=clean_story(value) if key in ('description','value','caption') else value
  if not output.get(REQUIRED[kind]):raise HTTPException(422,REQUIRED[kind]+' is required')
  if kind=='settings':
   if output['key'] not in SETTINGS:raise HTTPException(422,'Unrecognised setting')
@@ -75,7 +76,7 @@ def record(row):
          'updated_at':row.updated_at.isoformat() if row.updated_at else ''}
 
 def public_items(s,kind):
- return [json.loads(r.published_json) for r in s.scalars(select(SiteContent).where(SiteContent.kind==kind,SiteContent.status=='published')).all()]
+ return [{**json.loads(r.published_json),'slug':r.slug} for r in s.scalars(select(SiteContent).where(SiteContent.kind==kind,SiteContent.status=='published')).all()]
 
 def sort(rows):return sorted(rows,key=lambda d:(d.get('display_order',0),d.get('name',d.get('title','')).lower()))
 
@@ -96,6 +97,8 @@ def fallback_people(kind):
 @router.get('/data/members.json')
 def members_json():
  with DB() as s:
+  canonical=canonical_people(s,'leadership')
+  if canonical is not None:return canonical
   existing=s.scalar(select(SiteContent.id).where(SiteContent.kind=='leadership').limit(1))
   result=sort(public_items(s,'leadership')) if existing else fallback_people('leadership')
   return [{'id':x.get('id',str(i)),'name':x.get('name',''),'position':x.get('position',''),
@@ -105,6 +108,8 @@ def members_json():
 @router.get('/data/faculty.json')
 def faculty_json():
  with DB() as s:
+  canonical=canonical_people(s,'faculty')
+  if canonical is not None:return canonical
   existing=s.scalar(select(SiteContent.id).where(SiteContent.kind=='faculty').limit(1))
   result=sort(public_items(s,'faculty')) if existing else fallback_people('faculty')
   return [{'id':x.get('id',str(i)),'name':x.get('name',''),'position':x.get('position',''),
@@ -153,7 +158,7 @@ def update_item(item_id:str,p:ContentIn,req:Request):
  data=cleaned(p.kind,p.data)
  with DB() as s:
   actor=require(req,s,'content.manage');row=s.get(SiteContent,item_id)
-  if not row:raise HTTPException(404,'Content not found')
+  if not row or row.kind not in KINDS:raise HTTPException(404,'Content not found')
   if row.kind!=p.kind or row.slug!=p.slug:raise HTTPException(422,'Content type and identifier cannot change')
   row.draft_json=json.dumps(data);row.updated_at=utc();row.updated_by=actor.id
   audit(s,actor.id,'website.draft_update',row.id,{'kind':p.kind,'slug':row.slug});s.commit();return record(row)
@@ -162,7 +167,7 @@ def update_item(item_id:str,p:ContentIn,req:Request):
 def publish_item(item_id:str,req:Request):
  with DB() as s:
   actor=require(req,s,'content.publish');row=s.get(SiteContent,item_id)
-  if not row:raise HTTPException(404,'Content not found')
+  if not row or row.kind not in KINDS:raise HTTPException(404,'Content not found')
   data=cleaned(row.kind,json.loads(row.draft_json))
   row.published_json=json.dumps(data);row.status='published';row.updated_by=actor.id;row.updated_at=utc()
   audit(s,actor.id,'website.publish',row.id,{'kind':row.kind,'slug':row.slug});s.commit();return record(row)
@@ -171,7 +176,7 @@ def publish_item(item_id:str,req:Request):
 def archive_item(item_id:str,req:Request):
  with DB() as s:
   actor=require(req,s,'content.publish');row=s.get(SiteContent,item_id)
-  if not row:raise HTTPException(404,'Content not found')
+  if not row or row.kind not in KINDS:raise HTTPException(404,'Content not found')
   row.status='archived';row.updated_at=utc();audit(s,actor.id,'website.archive',row.id);s.commit()
   return record(row)
 
@@ -179,7 +184,7 @@ def archive_item(item_id:str,req:Request):
 def delete_draft(item_id:str,req:Request):
  with DB() as s:
   actor=require(req,s,'content.manage');row=s.get(SiteContent,item_id)
-  if not row:raise HTTPException(404,'Content not found')
+  if not row or row.kind not in KINDS:raise HTTPException(404,'Content not found')
   if row.status!='draft':raise HTTPException(409,'Published or archived content must be retained; archive instead')
   audit(s,actor.id,'website.draft_delete',item_id,{'kind':row.kind,'slug':row.slug});s.delete(row);s.commit();return {'ok':True}
 
@@ -247,3 +252,14 @@ def import_homepage(req:Request):
    imported['project']=count
   audit(s,actor.id,'website.import_homepage','main',imported);s.commit()
   return {'imported':imported}
+
+
+def canonical_people(s,section):
+ rows=s.scalars(select(SiteContent).where(SiteContent.kind=='person')).all()
+ if not any(json.loads(r.published_json or '{}').get(section) for r in rows):return None
+ result=[]
+ for row in rows:
+  d=json.loads(row.published_json or '{}')
+  if row.status!='published' or not d.get(section):continue
+  result.append({'id':row.id,'name':d.get('name',''),'position':d.get('position',''),'degree':d.get('degree',''),'display_order':d.get('display_order',0),'published':True,'profile_url':'/people/'+row.slug,'photo_url':'/community-media/'+row.id+'/'+d['image'] if d.get('image') else ''})
+ return sort(result)

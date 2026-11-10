@@ -28,6 +28,14 @@ app.include_router(admin_router)
 app.include_router(finance_router)
 app.include_router(certificates_router)
 app.include_router(cms_router)
+from .community import router as community_router
+app.include_router(community_router)
+from .mail_admin import router as mail_admin_router
+app.include_router(mail_admin_router)
+from .videos import router as videos_router
+app.include_router(videos_router)
+from .account_recovery import router as recovery_router
+app.include_router(recovery_router)
 app.include_router(media_router)
 app.include_router(event_people_router)
 app.mount('/site-assets',StaticFiles(directory=str(ROOT/'static'/'cms')),name='site-cms-assets')

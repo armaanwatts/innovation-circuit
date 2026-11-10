@@ -9,8 +9,8 @@ from html.parser import HTMLParser
 
 RICH_PREFIX='ICRICH1:'
 MAX_RICH_LENGTH=30000
-BLOCK={'p','h2','h3','h4','blockquote','ul','ol','li'}
-ALLOWED=BLOCK|{'br','strong','em','u','span','a'}
+BLOCK={'p','h1','h2','h3','h4','blockquote','ul','ol','li'}
+ALLOWED=BLOCK|{'br','strong','em','u','s','span','a'}
 IGNORE={'script','style','svg','math','iframe','object','embed','form','textarea','template','video','audio'}
 FONT_MAP={'1':'12','2':'14','3':'16','4':'18','5':'24','6':'30','7':'36'}
 SAFE_SIZES={'12','14','16','18','20','24','28','30','32','36'}
@@ -25,8 +25,8 @@ class Sanitizer(HTMLParser):
   if tag in IGNORE:
    self.ignored+=1;return
   if self.ignored:return
-  if tag in ('b','i','div','font'):
-   normalized={'b':'strong','i':'em','div':'p','font':'span'}[tag]
+  if tag in ('b','i','div','font','strike'):
+   normalized={'b':'strong','i':'em','div':'p','font':'span','strike':'s'}[tag]
   else:normalized=tag
   if normalized not in ALLOWED:return
   attr=dict(attrs)
@@ -53,7 +53,7 @@ class Sanitizer(HTMLParser):
    if self.ignored:self.ignored-=1
    return
   if self.ignored:return
-  normalized={'b':'strong','i':'em','div':'p','font':'span'}.get(tag,tag)
+  normalized={'b':'strong','i':'em','div':'p','font':'span','strike':'s'}.get(tag,tag)
   if normalized in self.stack:
    while self.stack:
     opened=self.stack.pop();self.out.append('</'+opened+'>')
@@ -74,3 +74,8 @@ def clean_story(value):
  if len(value)>MAX_RICH_LENGTH:raise ValueError('Full event description exceeds 30,000 characters')
  if not value.startswith(RICH_PREFIX):return value
  return RICH_PREFIX+Sanitizer().clean(value[len(RICH_PREFIX):])
+
+
+def render_story(value):
+ value=clean_story(value or '')
+ return value[len(RICH_PREFIX):] if value.startswith(RICH_PREFIX) else html.escape(value).replace('\n','<br>')

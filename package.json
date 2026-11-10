@@ -1,0 +1,1 @@
+{"name":"innovation-circuit-dashboard-tests","private":true,"scripts":{"test:dashboard":"node tests/dashboard_dom.cjs"},"devDependencies":{"jsdom":"26.1.0"}}

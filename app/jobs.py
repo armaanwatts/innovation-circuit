@@ -36,8 +36,8 @@ def process_queue():
                 try:
                     email_send(recipient,subject,body,idempotency_key='ic-outbox/'+uid)
                     status='sent';error=''
-                except Exception:
-                    status='failed';error='Provider delivery failed; check Resend dashboard';failed+=1
+                except Exception as exc:
+                    status='failed';error=exc.detail if isinstance(exc,HTTPException) and isinstance(exc.detail,str) else 'Provider delivery failed; check Resend dashboard';failed+=1
                 with DB() as s:
                     n=s.get(Notification,uid)
                     if n:
