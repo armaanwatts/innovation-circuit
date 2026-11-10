@@ -10,3 +10,10 @@
 .ic-managed-project a{color:var(--acc);display:inline-block;margin-top:12px;text-decoration:none;font-weight:700;font-size:13px}
 .ic-managed-project p{overflow-wrap:anywhere}
 @media(max-width:650px){.ic-numbers{padding:10px 20px 36px}.ic-stats-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.ic-stat-tile{padding:16px}}
+
+/* Published homepage event poster. */
+
+.exp-poster{display:block;position:relative;z-index:1;margin:24px 0;border-radius:18px;overflow:hidden;background:rgba(8,12,25,.45);border:1px solid rgba(255,255,255,.15)}
+.exp-poster img{display:block;width:100%;height:auto;max-height:520px;object-fit:contain}
+@media(max-width:640px){.exp-poster{margin:18px 0;border-radius:12px}.exp-poster img{max-height:420px}}
+

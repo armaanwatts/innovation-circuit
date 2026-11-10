@@ -58,3 +58,23 @@
 (async()=>{try{const r=await fetch('/api/site/public');if(!r.ok)return;const data=await r.json();const settings=Object.fromEntries((data.settings||[]).map(x=>[x.key,x.value]));for(const[key,selectors]of Object.entries({hero_headline:['.hero h1','.copy h1'],hero_eyebrow:['.hero .eyebrow','.copy .eyebrow'],hero_lead:['.hero .lead','.copy .sub']})){if(settings[key]!==undefined){const element=selectors.map(q=>document.querySelector(q)).find(Boolean);if(element)element.textContent=settings[key]}}if(settings.hero_cta_url){const link=document.querySelector('.hero .btn,.copy .btn');if(link){link.href=settings.hero_cta_url;if(settings.hero_cta_label)link.textContent=settings.hero_cta_label}}if(settings.homepage_sections!==undefined){const shown=new Set(settings.homepage_sections.split(',').map(x=>x.trim()));for(const id of ['about','members','faculty','projects','events','social','contact','community-highlights','disciplines','join','believe','moments']){const node=document.getElementById(id);if(node)node.hidden=!shown.has(id)}}}catch{}})();
 
 (async()=>{try{const r=await fetch('/api/community?kind=gallery&homepage=true');if(!r.ok)return;const rows=await r.json();const section=document.getElementById('moments');if(!rows.length||!section)return;let grid=document.getElementById('cms-home-gallery');if(!grid){grid=document.createElement('div');grid.id='cms-home-gallery';grid.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:20px;margin-top:25px';section.append(grid)}for(const d of rows){const figure=document.createElement('figure'),img=document.createElement('img'),caption=document.createElement('figcaption');img.src=d.image_url;img.srcset=d.image_url+'?w=360 360w, '+d.image_url+'?w=720 720w, '+d.image_url+'?w=1440 1440w';img.sizes='(max-width:620px) 100vw, 33vw';img.alt=d.alt||d.title;img.loading='lazy';img.style.cssText='width:100%;height:280px;object-fit:cover;border-radius:20px';caption.textContent=d.title;figure.style.margin='0';figure.append(img,caption);grid.append(figure)}}catch{}})();
+
+/* The homepage's legacy event card must render the same published cover as /events. */
+(async()=>{
+ const region=document.getElementById('events-empty');if(!region)return;
+ try{
+  const response=await fetch('/api/events',{cache:'no-store'});if(!response.ok)return;
+  const events=await response.json();if(!Array.isArray(events))return;
+  const render=()=>{
+   const card=region.querySelector('.experience-feature'),eventLink=card?.querySelector('.exp-bottom a');if(!eventLink)return;
+   const event=events.find(e=>eventLink.getAttribute('href')==='/events#/event/'+encodeURIComponent(e.slug));if(!event)return;
+   const existing=card.querySelector('.exp-poster');
+   if(typeof event.cover_url!=='string'||!event.cover_url.startsWith('/api/events/')){existing?.remove();return}
+   if(existing)return;
+   const link=document.createElement('a');link.className='exp-poster';link.href=eventLink.getAttribute('href');link.setAttribute('aria-label','View '+event.title);
+   const image=document.createElement('img');image.src=event.cover_url;image.alt=event.cover_alt||event.title+' event poster';image.loading='lazy';image.decoding='async';
+   image.addEventListener('error',()=>{link.hidden=true},{once:true});link.append(image);card.querySelector('.exp-top')?.after(link);
+  };
+  const observer=new MutationObserver(render);observer.observe(region,{childList:true});render();
+ }catch{/* Preserve the event text when its poster cannot be fetched. */}
+})();
