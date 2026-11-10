@@ -137,13 +137,17 @@ def test_permissions_and_revision_security():
   details={k:ev[k] for k in ['title','slug','category','start','end','duration','location','venue','mode','capacity','visibility','eligibility','invitation_required','description','long','speaker','speakerRole','agenda','faqs','question','art','glyph','division']}
   details['tickets']=[{'name':x['name'],'price':x['price'],'capacity':x['capacity'],'payment_method':x['payment_method']} for x in ev['tickets']]
   details['venue']='Newly proposed venue'
+  details['start']='2026-11-20T08:00:00+00:00'
   update=c.put('/api/admin/events/founder-dialogue',json=details,headers=headers)
   assert update.status_code==200,update.text
   assert update.json()['pending_revision'] is True
   assert c.get('/api/events/founder-dialogue').json()['venue']=='Gateway Suite'
+  reopened=next(x for x in c.get('/api/admin/events').json() if x['slug']=='founder-dialogue')
+  assert reopened['pending_data']['start']==details['start']
   approve=c.post('/api/admin/events/founder-dialogue/publish',json={},headers=headers)
   assert approve.status_code==200
   assert c.get('/api/events/founder-dialogue').json()['venue']=='Newly proposed venue'
+  assert c.get('/api/events/founder-dialogue').json()['start']==details['start']
   assert '/events' in c.get('/').text
   assert 'id="events-empty"' in c.get('/').text
   assert c.get('/certificates/verify/not-a-real-cert').status_code==200

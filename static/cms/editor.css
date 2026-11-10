@@ -1,0 +1,12 @@
+/* Consistent editing canvas, independent from compact dashboard inputs. */
+.ic-rich{border:1px solid var(--line,#b7becb);border-radius:12px;overflow:hidden;background:var(--solid,#fff);min-width:0;width:100%}
+.ic-rich-toolbar{display:flex;flex-wrap:wrap;gap:6px;padding:10px;background:var(--soft,#eef1f6);border-bottom:1px solid var(--line,#b7becb)}
+.ic-rich-group{display:inline-flex;gap:3px;align-items:center;padding-right:7px;border-right:1px solid var(--line,#b7becb)}
+.ic-rich-button,.ic-rich-select{font:inherit;font-size:13px;color:inherit;background:var(--solid,transparent);border:1px solid var(--line,#b7becb);border-radius:5px;min-height:34px;padding:5px 9px;cursor:pointer}
+.ic-rich-button[aria-pressed=true]{background:var(--ink,#18263e);color:var(--bg,#fff)}
+.ic-rich-button:focus-visible,.ic-rich-select:focus-visible,.ic-rich-content:focus-visible{outline:2px solid #598cf5;outline-offset:-2px}
+.ic-rich-content{padding:18px;min-height:220px;max-height:550px;overflow:auto;font-size:16px;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink,inherit)}
+.ic-rich-content p{margin:0 0 12px}.ic-rich-content h1{font-size:32px}.ic-rich-content h2{font-size:26px}.ic-rich-content h3{font-size:22px}.ic-rich-content h4{font-size:18px}
+.ic-rich-content ul,.ic-rich-content ol{padding-left:26px}.ic-rich-content blockquote{border-left:3px solid #598cf5;padding-left:15px;margin:12px 0}.ic-rich-content a{text-decoration:underline;color:#598cf5}
+.ic-rich-help{font-size:12px;padding:8px 12px;border-top:1px solid var(--line,#b7becb);color:var(--muted,#718096)}
+@media(max-width:600px){.ic-rich-content{padding:12px;min-height:180px}.ic-rich-toolbar{padding:6px;gap:5px}.ic-rich-button,.ic-rich-select{padding:5px 7px}}

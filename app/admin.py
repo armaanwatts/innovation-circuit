@@ -358,6 +358,7 @@ def list_admin_events(req:Request,include_removed:bool=False):
    if any(allowed.values()):
     item=admin_event_data(s,e)
     item['allowed_actions']=allowed
+    if e.pending_json and (allowed['events.edit'] or allowed['events.publish']):item['pending_data']=json.loads(e.pending_json)
     result.append(item)
   return result
 @router.post('/events')
@@ -394,7 +395,13 @@ def edit_event(slug:str,p:EventIn,req:Request):
    if before!=after:raise HTTPException(409,'Ticket categories are locked once registrations exist')
    p.tickets=[]
   major=['start','end','venue','location','capacity','visibility','eligibility','invitation_required']
-  major_change=e.status=='published' and any(getattr(e,k)!=d[k] for k in major)
+  def changed(k):
+   before,after=getattr(e,k),d[k]
+   if k in ('start','end') and before and after:
+    try:return datetime.fromisoformat(before.replace('Z','+00:00'))!=datetime.fromisoformat(after.replace('Z','+00:00'))
+    except ValueError:pass
+   return before!=after
+  major_change=e.status=='published' and any(changed(k) for k in major)
   if major_change:
    e.pending_json=json.dumps(d);audit(s,actor.id,'event.revision_requested',e.slug,{'version':e.version})
   else:
