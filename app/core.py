@@ -45,7 +45,7 @@ CAPABILITIES={
  'events.create':'Create events','events.edit':'Edit assigned events','events.publish':'Publish events','events.archive':'Archive events','events.delete':'Remove and restore events',
  'registrations.view':'View attendees','registrations.export':'Export attendee records','registrations.manage':'Manage event registrations',
  'checkin.access':'Check in participants','checkin.offline':'Offline check-in','certificates.draft':'Prepare certificates',
- 'certificates.issue':'Approve and issue certificates','finance.view':'View finances','finance.manage':'Verify payments and refunds',
+ 'certificates.issue':'Approve and issue certificates','finance.view':'View finances','finance.manage':'Manage event payments, expenses and budgets',
  'staff.assign':'Assign event staff','permissions.manage':'Change member permissions','people.manage':'Manage staff accounts',
  'audit.view':'View action history','invitations.manage':'Invite participants',
  'content.manage':'Edit main website content','content.publish':'Publish main website content','media.upload':'Upload website images'
@@ -158,6 +158,10 @@ def login_required(req:Request):
   user,token=request_session(req,s)
   if not user:raise HTTPException(401,'Staff login required')
   return {'id':user.id,'email':user.email,'name':user.name}
+
+def session_csrf(token_hash:str):
+ # Session-bound, unguessable and stable across tabs. Never rotate on a GET.
+ return hmac.new(SECRET.encode(),('ic-csrf-v1:'+token_hash).encode(),hashlib.sha256).hexdigest()
 
 def require_csrf(req:Request,s:Session,token:SessionToken):
  if req.method not in ('GET','HEAD','OPTIONS'):

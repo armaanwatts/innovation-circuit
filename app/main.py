@@ -39,6 +39,8 @@ app=FastAPI(title='Innovation Circuit — Integrated Website and Events',docs_ur
 app.include_router(public_router)
 app.include_router(admin_router)
 app.include_router(finance_router)
+from .expenses import router as expense_router
+app.include_router(expense_router)
 app.include_router(certificates_router)
 app.include_router(cms_router)
 from .community import router as community_router

@@ -116,6 +116,7 @@ html,body{max-width:100%;overflow-x:clip}
 </style>
 <meta name="ic-combined-update" content="20261107-cms-v1"><meta name="ic-mobile-build" content="IC-MOBILE-FIX-20261107-V2"><meta name="ic-role-roster-build" content="20261107-role-roster-v1">
 <link rel="stylesheet" href="/site-assets/editor.css?v=20261110-3">
+<link rel="stylesheet" href="/site-assets/finance.css?v=20261110">
 </head><body><div class="cosmos" aria-hidden="true"></div><div id="root"></div><div id="toast" role="status" aria-live="polite"></div>
 <script>
 'use strict';
@@ -125,7 +126,8 @@ const navItems=[['account','⚙','My account'],['overview','◈','Overview'],['e
 const capMap={overview:null,events:null,registrations:'registrations.view',checkin:'checkin.access',certificates:'certificates.draft',finance:'finance.view',people:'people.manage',website:'content.manage',audit:'audit.view'};
 const can=k=>auth?.allowed_society?.includes(k),assigned=()=>events.some(e=>Object.values(e.allowed_actions||{}).some(Boolean));
 function toast(t,error=false){$('#toast').innerHTML=`<div class="${error?'error':'success'}">${esc(t)}</div>`;setTimeout(()=>{if($('#toast'))$('#toast').innerHTML=''},6500)}
-async function api(path,opts={}){let response;try{response=await fetch('/api'+path,{...opts,credentials:'same-origin',headers:{...((opts.body instanceof FormData)?{}:{'Content-Type':'application/json'}),...(opts.method&&opts.method!=='GET'?{'X-CSRF-Token':csrf}:{}),...(opts.headers||{})}})}catch(ex){const error=new Error('Cannot reach the server. Check your Wi-Fi connection.');error.isNetworkFailure=true;throw error}let data={};try{data=await response.json()}catch{}if(!response.ok){if(response.status===401){auth=null;loginScreen()}throw Error(typeof data.detail==='string'?data.detail:'Request rejected. Review the form and try again.')}return data}
+async function requestApi(path,opts={}){let response;try{response=await fetch('/api'+path,{...opts,credentials:'same-origin',headers:{...((opts.body instanceof FormData)?{}:{'Content-Type':'application/json'}),...(opts.method&&opts.method!=='GET'?{'X-CSRF-Token':csrf}:{}),...(opts.headers||{})}})}catch(ex){const error=new Error('Cannot reach the server. Check your Wi-Fi connection.');error.isNetworkFailure=true;throw error}let data={};try{data=await response.json()}catch{}if(response.status===403&&data.detail==='CSRF token missing or invalid'&&!opts._csrfRetried){const fresh=await requestApi('/admin/me');csrf=fresh.csrf;return requestApi(path,{...opts,_csrfRetried:true})}if(!response.ok){if(response.status===401){auth=null;loginScreen()}throw Error(typeof data.detail==='string'?data.detail:'Request rejected. Review the form and try again.')}return data}
+let api=requestApi;
 const post=(path,p)=>api(path,{method:'POST',body:JSON.stringify(p||{})});const put=(path,p)=>api(path,{method:'PUT',body:JSON.stringify(p||{})});const del=path=>api(path,{method:'DELETE'});
 function theme(){let x=localStorage.getItem('ic_admin_theme')||'dark';document.documentElement.dataset.theme=x}
 function toggleTheme(){let x=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=x;localStorage.setItem('ic_admin_theme',x)}
@@ -546,4 +548,5 @@ theme();api('/admin/me').then(x=>{auth=x;bootstrap()}).catch(()=>loginScreen());
 <script src="/site-assets/form-progress.js"></script>
 <script src="/site-assets/mail-ui.js"></script>
 <script src="/site-assets/navigation-guard.js"></script>
+<script src="/site-assets/finance-tools.js?v=20261110"></script>
 </body></html>

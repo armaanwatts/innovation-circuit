@@ -122,12 +122,17 @@ def test_permissions_and_revision_security():
    root_role=s.scalar(select(Role).where(Role.user_id==admin.id,Role.role=='superadmin'))
   logged=c.post('/api/admin/login',json={'email':'root@york.ac.uk','password':'supersecret-password-123','totp':get_totp(secret)})
   assert logged.status_code==200
-  # Refreshing the management page gives a new CSRF token; the old token ceases working.
+  # Refreshing another tab must not invalidate an already-open form.
   old_csrf=logged.json()['csrf']
-  me=c.get('/api/admin/me');assert me.status_code==200 and me.json()['csrf']!=old_csrf
-  stale=c.post('/api/admin/events/founder-dialogue/submit',json={},headers={'X-CSRF-Token':old_csrf})
+  me=c.get('/api/admin/me');assert me.status_code==200 and me.json()['csrf']==old_csrf
+  stale=c.post('/api/admin/events/founder-dialogue/submit',json={},headers={'X-CSRF-Token':'forged-token'})
   assert stale.status_code==403
   headers={'X-CSRF-Token':me.json()['csrf']}
+  for _ in range(3):assert c.get('/api/admin/me').json()['csrf']==old_csrf
+  staff={'name':'New staff','email':'new-staff@example.com','password':'new-staff-password-123','role':'organiser'}
+  assert c.post('/api/admin/people',json=staff).status_code==403
+  created_staff=c.post('/api/admin/people',json=staff,headers={'X-CSRF-Token':old_csrf})
+  assert created_staff.status_code==200,created_staff.text
   # Protect against inadvertently leaving no active Super Admin.
   protected=c.delete('/api/admin/people/'+admin.id+'/roles/'+root_role.id,headers=headers)
   assert protected.status_code==409

@@ -1,0 +1,120 @@
+"""Private, scoped event expense ledger. Existing payment settlement stays separate."""
+import csv,io,json,uuid
+from datetime import date
+from decimal import Decimal
+from typing import Literal
+from fastapi import APIRouter,Request,HTTPException
+from fastapi.responses import Response
+from pydantic import BaseModel,Field
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+from .core import DB,new_id,utc,aware,audit,permitted
+from .models import SiteContent,Registration,TicketCategory
+from .public import event_or_404
+from .admin import event_access
+router=APIRouter(prefix='/api/admin/events',tags=['event expenses'])
+CATEGORIES=['Venue','Food & refreshments','Travel','Equipment','Printing & marketing','Speaker & guests','Prizes','Other']
+class ExpenseIn(BaseModel):
+ title:str=Field(min_length=2,max_length=180)
+ category:Literal['Venue','Food & refreshments','Travel','Equipment','Printing & marketing','Speaker & guests','Prizes','Other']='Other'
+ amount:Decimal=Field(gt=0,le=100000000,max_digits=11,decimal_places=2)
+ incurred_on:date
+ status:Literal['pending','paid']='paid'
+ vendor:str=Field(default='',max_length=180)
+ paid_by:str=Field(default='',max_length=150)
+ payment_method:Literal['Cash','UPI','Bank transfer','Card','Other']='UPI'
+ reference:str=Field(default='',max_length=180)
+ notes:str=Field(default='',max_length=2000)
+ request_id:uuid.UUID|None=None
+class BudgetIn(BaseModel):
+ amount:Decimal=Field(ge=0,le=100000000,max_digits=11,decimal_places=2)
+
+def expense_data(p,e):
+ d=p.model_dump(mode='json',exclude={'request_id','amount'});d.update(event_id=e.id,amount_paise=int(p.amount*100));return d
+
+def record(r):
+ return {'id':r.id,**json.loads(r.draft_json),'version':aware(r.updated_at).isoformat()}
+
+def rows(s,e):
+ # Financial records are never published or included in public CMS queries.
+ return [r for r in s.scalars(select(SiteContent).where(SiteContent.kind=='event_expense')).all() if json.loads(r.draft_json).get('event_id')==e.id]
+
+def can_manage(s,u,e):return any(permitted(s,u.id,'finance.manage',k,v) for k,v in [('society','*'),('division',e.division),('event',e.slug)])
+
+def get_expense(s,e,id):
+ r=s.scalar(select(SiteContent).where(SiteContent.id==id,SiteContent.kind=='event_expense').with_for_update())
+ if not r or json.loads(r.draft_json).get('event_id')!=e.id:raise HTTPException(404,'Expense not found for this event')
+ return r
+
+def check_version(req,r):
+ if req.headers.get('x-content-version')!=aware(r.updated_at).isoformat():raise HTTPException(409,'This expense changed. Refresh and review it before saving.')
+
+def budget_row(s,e):return s.scalar(select(SiteContent).where(SiteContent.kind=='event_budget',SiteContent.slug==e.id))
+
+@router.get('/{slug}/expenses')
+def ledger(slug:str,req:Request):
+ with DB() as s:
+  e=event_or_404(s,slug,False);u=event_access(req,s,e,'finance.view')
+  entries=sorted([record(r) for r in rows(s,e)],key=lambda d:(d['incurred_on'],d['id']),reverse=True)
+  active=[d for d in entries if d['status']!='void'];paid=sum(d['amount_paise'] for d in active if d['status']=='paid');total=sum(d['amount_paise'] for d in active)
+  budget=budget_row(s,e);budget_paise=json.loads(budget.draft_json)['amount_paise'] if budget else None
+  tickets={t.id:t.price for t in s.scalars(select(TicketCategory).where(TicketCategory.event_id==e.id)).all()}
+  income=sum(tickets.get(r.ticket_id,0) for r in s.scalars(select(Registration).where(Registration.event_id==e.id,Registration.status.in_(['confirmed','checked_in']))).all())
+  by_category=[{'category':c,'amount_paise':sum(d['amount_paise'] for d in active if d['category']==c)} for c in CATEGORIES]
+  dates=sorted({d['incurred_on'] for d in active});timeline=[{'date':day,'amount_paise':sum(d['amount_paise'] for d in active if d['incurred_on']==day)} for day in dates]
+  return {'event':e.title,'event_slug':e.slug,'currency':'INR','can_manage':can_manage(s,u,e),'categories':CATEGORIES,'items':entries,'summary':{'budget_paise':budget_paise,'budget_version':aware(budget.updated_at).isoformat() if budget else '', 'total_paise':total,'paid_paise':paid,'pending_paise':total-paid,'remaining_paise':budget_paise-total if budget_paise is not None else None,'ticket_income_paise':income,'net_cash_paise':income-paid},'by_category':by_category,'timeline':timeline,'income_note':'Ticket income is based on currently confirmed/checked-in registrations and configured ticket prices; it is not a bank reconciliation.'}
+
+@router.post('/{slug}/expenses')
+def add_expense(slug:str,p:ExpenseIn,req:Request):
+ with DB() as s:
+  e=event_or_404(s,slug,False);u=event_access(req,s,e,'finance.manage');d=expense_data(p,e)
+  key=str(p.request_id or uuid.uuid4());existing=s.scalar(select(SiteContent).where(SiteContent.kind=='event_expense',SiteContent.slug==key))
+  if existing:
+   if json.loads(existing.draft_json)!=d:raise HTTPException(409,'This submission was already used for another expense')
+   return record(existing)
+  r=SiteContent(id=new_id(),kind='event_expense',slug=key,status='draft',draft_json=json.dumps(d),updated_by=u.id);s.add(r);audit(s,u.id,'expense.created',r.id,{'event':e.slug})
+  try:s.commit()
+  except IntegrityError:s.rollback();raise HTTPException(409,'Expense already submitted. Refresh the ledger.')
+  return record(r)
+
+@router.put('/{slug}/expenses/{id}')
+def edit_expense(slug:str,id:str,p:ExpenseIn,req:Request):
+ with DB() as s:
+  e=event_or_404(s,slug,False);u=event_access(req,s,e,'finance.manage');r=get_expense(s,e,id);check_version(req,r)
+  old=json.loads(r.draft_json)
+  if old['status']=='void':raise HTTPException(409,'Voided expenses cannot be edited')
+  d=expense_data(p,e);r.draft_json=json.dumps(d);r.updated_at=utc();r.updated_by=u.id
+  history=SiteContent(id=new_id(),kind='expense_revision',slug=new_id(),status='draft',draft_json=json.dumps({'expense_id':id,'event_id':e.id,'before':old,'after':d}),updated_by=u.id);s.add(history)
+  audit(s,u.id,'expense.edited',id,{'event':e.slug,'fields':[k for k in d if d[k]!=old.get(k)]});s.commit();return record(r)
+
+@router.post('/{slug}/expenses/{id}/void')
+def void_expense(slug:str,id:str,req:Request):
+ with DB() as s:
+  e=event_or_404(s,slug,False);u=event_access(req,s,e,'finance.manage');r=get_expense(s,e,id);check_version(req,r)
+  d=json.loads(r.draft_json);d['status']='void';r.draft_json=json.dumps(d);r.updated_at=utc();r.updated_by=u.id
+  audit(s,u.id,'expense.voided',id,{'event':e.slug});s.commit();return record(r)
+
+@router.put('/{slug}/expense-budget')
+def save_budget(slug:str,p:BudgetIn,req:Request):
+ with DB() as s:
+  e=event_or_404(s,slug,False);u=event_access(req,s,e,'finance.manage');r=budget_row(s,e)
+  if r:check_version(req,r)
+  else:r=SiteContent(id=new_id(),kind='event_budget',slug=e.id,status='draft',updated_by=u.id);s.add(r)
+  r.draft_json=json.dumps({'event_id':e.id,'amount_paise':int(p.amount*100)});r.updated_at=utc();r.updated_by=u.id
+  audit(s,u.id,'expense.budget_updated',e.slug,{'event':e.slug})
+  try:s.commit()
+  except IntegrityError:s.rollback();raise HTTPException(409,'Budget changed. Refresh and review.')
+  return {'ok':True}
+
+def csv_safe(v):
+ value=str(v)
+ return "'"+value if value.lstrip().startswith(('=','+','-','@','\t','\r','\n')) else value
+
+@router.get('/{slug}/expenses.csv')
+def export_expenses(slug:str,req:Request):
+ with DB() as s:
+  e=event_or_404(s,slug,False);u=event_access(req,s,e,'finance.view');items=sorted([record(r) for r in rows(s,e)],key=lambda d:(d['incurred_on'],d['id']))
+  out=io.StringIO();writer=csv.writer(out);writer.writerow(['Event','Expense ID','Date','Description','Category','Amount (INR)','Status','Vendor','Paid by','Payment method','Receipt / reference','Notes'])
+  for d in items:writer.writerow([csv_safe(v) for v in [e.title,d['id'],d['incurred_on'],d['title'],d['category'],f"{d['amount_paise']/100:.2f}",d['status'],d['vendor'],d['paid_by'],d['payment_method'],d['reference'],d['notes']]])
+  audit(s,u.id,'expense.exported',e.slug,{'rows':len(items)});s.commit()
+  return Response('\ufeff'+out.getvalue(),media_type='text/csv; charset=utf-8',headers={'Content-Disposition':f'attachment; filename="{e.slug}-expenses.csv"','Cache-Control':'no-store'})
