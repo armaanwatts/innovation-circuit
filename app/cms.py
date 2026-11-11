@@ -11,7 +11,7 @@ from datetime import datetime
 from fastapi import APIRouter,HTTPException,Request,UploadFile,File
 from pydantic import BaseModel,Field
 from sqlalchemy import select
-from PIL import Image,UnidentifiedImageError
+from PIL import Image,ImageOps,UnidentifiedImageError
 from .models import SiteContent,utc
 from .core import DB,ROOT,new_id,require,permitted,request_session,audit,aware
 
@@ -118,7 +118,7 @@ def members_json():
  with DB() as s:
   canonical=canonical_people(s,'leadership')
   if canonical is not None:return canonical
-  existing=s.scalar(select(SiteContent.id).where(SiteContent.kind=='leadership').limit(1))
+  existing=s.scalar(select(SiteContent.id).where((SiteContent.kind=='leadership')|((SiteContent.kind=='people_section')&(SiteContent.slug=='leadership'))).limit(1))
   result=sort(public_items(s,'leadership')) if existing else fallback_people('leadership')
   return [{'id':x.get('id',str(i)),'name':x.get('name',''),'position':x.get('position',''),
            'degree':x.get('degree',''),'photo_url':x.get('photo_url',''),'display_order':x.get('display_order',i),
@@ -129,7 +129,7 @@ def faculty_json():
  with DB() as s:
   canonical=canonical_people(s,'faculty')
   if canonical is not None:return canonical
-  existing=s.scalar(select(SiteContent.id).where(SiteContent.kind=='faculty').limit(1))
+  existing=s.scalar(select(SiteContent.id).where((SiteContent.kind=='faculty')|((SiteContent.kind=='people_section')&(SiteContent.slug=='faculty'))).limit(1))
   result=sort(public_items(s,'faculty')) if existing else fallback_people('faculty')
   return [{'id':x.get('id',str(i)),'name':x.get('name',''),'position':x.get('position',''),
            'degree':x.get('degree',''),'photo_url':x.get('photo_url',''),'display_order':x.get('display_order',i),
@@ -207,10 +207,17 @@ def archive_item(item_id:str,req:Request):
   return record(row)
 
 @router.delete('/api/admin/site/items/{item_id}')
-def delete_draft(item_id:str,req:Request):
+def delete_draft(item_id:str,req:Request,permanent:bool=False,confirm_slug:str=""):
  with DB() as s:
   actor=require(req,s,'content.manage');row=s.scalar(select(SiteContent).where(SiteContent.id==item_id).with_for_update())
   if not row or row.kind not in KINDS:raise HTTPException(404,'Content not found')
+  if permanent:
+   require(req,s,'content.publish')
+   if row.kind not in ('leadership','faculty'):raise HTTPException(422,'Permanent deletion here is limited to leadership and faculty profiles')
+   if confirm_slug!=row.slug:raise HTTPException(422,'Type the profile identifier to confirm permanent deletion')
+   if req.headers.get('x-content-version')!=aware(row.updated_at).isoformat():raise HTTPException(409,'Profile changed. Reopen it before deleting')
+   from .people_controls import delete_profile_records
+   audit(s,actor.id,'website.profile_permanently_deleted',item_id,{'kind':row.kind,'slug':row.slug});delete_profile_records(s,row,actor.id);s.commit();return {'ok':True}
   if row.status!='draft':raise HTTPException(409,'Published or archived content must be retained; archive instead')
   audit(s,actor.id,'website.draft_delete',item_id,{'kind':row.kind,'slug':row.slug});s.delete(row);s.commit();return {'ok':True}
 
@@ -223,7 +230,7 @@ def upload_media(req:Request,file:UploadFile=File(...)):
   with Image.open(io.BytesIO(b)) as im:
    if im.format not in ('PNG','JPEG','WEBP'):raise HTTPException(415,'Upload PNG, JPEG or WebP images')
    if im.width*im.height>16_000_000:raise HTTPException(413,'Image dimensions too large')
-   im.thumbnail((1500,1500))
+   im=ImageOps.exif_transpose(im);im.thumbnail((1500,1500))
    im=im.convert('RGB');output=io.BytesIO();im.save(output,format='WEBP',quality=85,method=4)
  except (UnidentifiedImageError,ValueError,OSError):raise HTTPException(415,'Invalid image file')
  name=uuid.uuid4().hex+'.webp';dest=ROOT/'static'/'media';dest.mkdir(exist_ok=True)
@@ -283,7 +290,7 @@ def import_homepage(req:Request):
 
 def canonical_people(s,section):
  rows=s.scalars(select(SiteContent).where(SiteContent.kind=='person')).all()
- if not any(json.loads(r.published_json or '{}').get(section) for r in rows):return None
+ if not any(json.loads(r.published_json or '{}').get(section) for r in rows) and not s.scalar(select(SiteContent.id).where(SiteContent.kind=='people_section',SiteContent.slug=='canonical-'+section)):return None
  result=[]
  for row in rows:
   d=json.loads(row.published_json or '{}')
@@ -328,3 +335,20 @@ def content_directory(kind,title,prefix):
  from .community import page,E
  with DB() as s:rows=sort(public_items(s,kind))
  return page(title,'<h1>'+E(title)+'</h1><div class="grid">'+''.join('<a class="card" href="'+prefix+E(x['slug'])+'"><div><h2>'+E(x['title'])+'</h2><p>'+E(x.get('summary',''))+'</p></div></a>' for x in rows)+'</div>'+('' if rows else '<p>Content will appear once published.</p>'))
+
+@router.post('/api/admin/site/items/{item_id}/portrait')
+def replace_portrait(item_id:str,req:Request,file:UploadFile=File(...)):
+ with DB() as s:
+  require(req,s,'content.manage');require(req,s,'content.publish');row=s.get(SiteContent,item_id)
+  if not row or row.kind not in ('leadership','faculty'):raise HTTPException(404,'Public profile not found')
+  expected=req.headers.get('x-content-version')
+  if expected!=aware(row.updated_at).isoformat():raise HTTPException(409,'Profile changed. Reopen it before replacing the portrait')
+ result=upload_media(req,file)
+ with DB() as s:
+  actor=require(req,s,'content.publish');row=s.scalar(select(SiteContent).where(SiteContent.id==item_id).with_for_update())
+  if not row:raise HTTPException(404,'Public profile not found')
+  if expected!=aware(row.updated_at).isoformat():raise HTTPException(409,'Profile changed during upload. Reopen it before saving')
+  draft=json.loads(row.draft_json);published=json.loads(row.published_json or '{}')
+  if not published:raise HTTPException(409,'Publish the initial profile draft before replacing its public portrait')
+  draft['photo_url']=result['url'];published['photo_url']=result['url'];row.draft_json=json.dumps(draft);row.published_json=json.dumps(published);row.status='published';row.updated_at=utc();row.updated_by=actor.id
+  audit(s,actor.id,'website.portrait_replaced',row.id,{'kind':row.kind});s.commit();return record(row)

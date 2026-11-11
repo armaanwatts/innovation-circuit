@@ -84,3 +84,12 @@ def clean_story(value):
 def render_story(value):
  value=clean_story(value or '')
  return value[len(RICH_PREFIX):] if value.startswith(RICH_PREFIX) else html.escape(value).replace('\n','<br>')
+
+
+def story_plaintext(value):
+ if not isinstance(value,str):return ''
+ if not value.startswith(RICH_PREFIX):return value
+ cleaned=clean_story(value)
+ text=re.sub(r'</(?:p|h[1-4]|li|blockquote|ul|ol)>|<br\s*/?>',' ',cleaned[len(RICH_PREFIX):],flags=re.I)
+ text=re.sub(r'<[^>]*>','',text)
+ return re.sub(r'\s+',' ',html.unescape(text)).strip()

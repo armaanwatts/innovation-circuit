@@ -109,7 +109,7 @@ def manageable(s,u,row):
 def entries(req:Request):
  with DB() as s:
   u=actor(req,s)
-  return {'can_create_profiles':manager(s,u) or permitted(s,u.id,'profiles.edit') or permitted(s,u.id,'projects.edit'), 'can_assign':manager(s,u),'items':[manageable(s,u,r) for r in s.scalars(select(SiteContent).where(SiteContent.kind.in_(KINDS))).all() if allowed(s,u,r) or allowed(s,u,r,True)],'accounts':[{'id':x.id,'name':x.name,'email':x.email} for x in s.scalars(select(User)).all()] if manager(s,u) else []}
+  return {'canonical_sections':[section for section in ('leadership','faculty') if s.scalar(select(SiteContent.id).where(SiteContent.kind=='people_section',SiteContent.slug=='canonical-'+section))], 'can_create_profiles':manager(s,u) or permitted(s,u.id,'profiles.edit') or permitted(s,u.id,'projects.edit'), 'can_assign':manager(s,u),'items':[manageable(s,u,r) for r in s.scalars(select(SiteContent).where(SiteContent.kind.in_(KINDS))).all() if allowed(s,u,r) or allowed(s,u,r,True)],'accounts':[{'id':x.id,'name':x.name,'email':x.email} for x in s.scalars(select(User)).all()] if manager(s,u) else []}
 @router.post('/api/admin/community')
 def create(p:Entry,req:Request):
  with DB() as s:
@@ -151,6 +151,9 @@ def publish(id:str,req:Request):
   d['review_state']='approved';row.draft_json=json.dumps(d)
   row.published_json=row.draft_json;row.status='published';row.updated_at=utc();row.updated_by=u.id
   if row.kind=='person':
+   from .people_controls import mark_section
+   for section in ('leadership','faculty'):
+    if d.get(section):mark_section(s,section,u.id,True)
    from .relationships import sync_profile_event_links
    sync_profile_event_links(s,row,d,u.id)
   audit(s,u.id,'community.publish',id,{});s.commit();return manageable(s,u,row)
@@ -161,10 +164,16 @@ def archive(id:str,req:Request):
   if not allowed(s,u,row,True):raise HTTPException(403,'Publishing permission required')
   row.status='archived';audit(s,u.id,'community.archive',id,{});s.commit();return {'ok':True}
 @router.delete('/api/admin/community/{id}')
-def remove(id:str,req:Request):
+def remove(id:str,req:Request,permanent:bool=False,confirm_slug:str=""):
  with DB() as s:
   u=actor(req,s);row=getrow(s,id)
   if not allowed(s,u,row):raise HTTPException(403,'Permission denied')
+  if permanent:
+   if row.kind!='person' or not manager(s,u) or not allowed(s,u,row,True):raise HTTPException(403,'A website manager with publishing permission must delete public profiles')
+   if confirm_slug!=row.slug:raise HTTPException(422,'Type the profile identifier to confirm permanent deletion')
+   if req.headers.get('x-content-version')!=aware(row.updated_at).isoformat():raise HTTPException(409,'Profile changed. Reopen it before deleting')
+   from .people_controls import delete_profile_records
+   audit(s,u.id,'community.profile_permanently_deleted',row.id,{'slug':row.slug});delete_profile_records(s,row,u.id);s.commit();return {'ok':True}
   if row.status!='draft':raise HTTPException(409,'Unpublish previously published entries instead')
   audit(s,u.id,'community.delete',id,{});s.delete(row);s.commit();return {'ok':True}
 @router.post('/api/admin/community/{id}/image')

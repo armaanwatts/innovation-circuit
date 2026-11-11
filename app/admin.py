@@ -313,6 +313,17 @@ def event_access(req,s,e:Event,cap:str):
   raise HTTPException(403,'No permission for this event')
  return u
 
+def validate_limits(s,e,d):
+ if d.get('capacity',e.capacity)<count_seats(s,e.id):raise HTTPException(409,'Event capacity cannot be below confirmed attendees and active payment reservations')
+ for item in d.get('ticket_quotas',[]):
+  ticket=s.get(TicketCategory,item['id'])
+  if not ticket or ticket.event_id!=e.id:raise HTTPException(409,'Ticket categories changed. Reopen the event editor')
+  if item['capacity']<count_seats(s,e.id,ticket.id):raise HTTPException(409,'Ticket quota cannot be below confirmed attendees and active payment reservations')
+
+def apply_limits(s,e,d):
+ validate_limits(s,e,d)
+ for item in d.get('ticket_quotas',[]):s.get(TicketCategory,item['id']).capacity=item['capacity']
+
 def event_payload(p:EventIn):
  from datetime import datetime
  if p.visibility not in ('public','unlisted','private'):raise HTTPException(400,'Invalid visibility')
@@ -331,7 +342,9 @@ def event_payload(p:EventIn):
    assert t.get('payment_method','manual') in ('manual','gateway')
   except (AssertionError,ValueError,TypeError):raise HTTPException(400,'Invalid ticket category, price, quota or payment method')
  d=p.model_dump()
- try:d['long']=clean_story(d.get('long',''))
+ try:
+  from .richtext import story_plaintext
+  d['long']=clean_story(d.get('long',''));d['description']=story_plaintext(d.get('description',''))
  except ValueError as exc:raise HTTPException(400,str(exc))
  return d
 def populate(e:Event,d:dict):
@@ -343,7 +356,7 @@ def populate(e:Event,d:dict):
 
 def admin_event_data(s,e):
  d=as_public_event(s,e)
- d.update({'status':e.status,'division':e.division,'version':e.version,'pending_revision':bool(e.pending_json),'created_by':e.created_by})
+ d.update({'status':e.status,'division':e.division,'version':e.version,'pending_revision':bool(e.pending_json),'created_by':e.created_by,'registrations_count':s.scalar(select(func.count(Registration.reference)).where(Registration.event_id==e.id))})
  return d
 @router.get('/events')
 def list_admin_events(req:Request,include_removed:bool=False):
@@ -390,11 +403,16 @@ def edit_event(slug:str,p:EventIn,req:Request):
  with DB() as s:
   e=event_or_404(s,slug,False);actor=event_access(req,s,e,'events.edit')
   if e.status=='deleted':raise HTTPException(409,'Restore this event before editing')
+  lock_event(s,e.id)
   if s.scalar(select(func.count(Registration.reference)).where(Registration.event_id==e.id)) and p.tickets:
-   before=sorted([(t.name,t.price,t.capacity,t.payment_method) for t in categories(s,e)])
-   after=sorted([(str(t['name'])[:100],int(round(float(t.get('price',0))*100)),int(t.get('capacity',e.capacity)),t.get('payment_method','manual')) for t in p.tickets])
-   if before!=after:raise HTTPException(409,'Ticket categories are locked once registrations exist')
+   existing=categories(s,e)
+   key=lambda name,price,method:(name,price,method)
+   before={key(t.name,t.price,t.payment_method):t for t in existing}
+   incoming=[(key(str(t['name'])[:100],int(round(float(t.get('price',0))*100)),t.get('payment_method','manual')),int(t.get('capacity',e.capacity))) for t in p.tickets]
+   if len(before)!=len(existing) or len(incoming)!=len(existing) or {k for k,_ in incoming}!=set(before):raise HTTPException(409,'After registration starts, keep ticket category names, prices and payment methods unchanged. Quotas can still be edited.')
+   d['ticket_quotas']=[{'id':before[k].id,'capacity':capacity} for k,capacity in incoming if before[k].capacity!=capacity]
    p.tickets=[]
+  validate_limits(s,e,d)
   major=['start','end','venue','location','capacity','visibility','eligibility','invitation_required']
   def changed(k):
    before,after=getattr(e,k),d[k]
@@ -402,11 +420,11 @@ def edit_event(slug:str,p:EventIn,req:Request):
     try:return datetime.fromisoformat(before.replace('Z','+00:00'))!=datetime.fromisoformat(after.replace('Z','+00:00'))
     except ValueError:pass
    return before!=after
-  major_change=e.status=='published' and any(changed(k) for k in major)
+  major_change=e.status=='published' and (any(changed(k) for k in major) or bool(d.get('ticket_quotas')))
   if major_change:
    e.pending_json=json.dumps(d);audit(s,actor.id,'event.revision_requested',e.slug,{'version':e.version})
   else:
-   populate(e,d);e.version+=1
+   apply_limits(s,e,d);populate(e,d);e.version+=1
    from .event_people import sync_people
    sync_people(s,e,d,actor.id)
    if p.tickets:
@@ -429,7 +447,7 @@ def publish(slug:str,req:Request):
   e=event_or_404(s,slug,False);actor=event_access(req,s,e,'events.publish')
   if e.status=='deleted':raise HTTPException(409,'Restore the removed event before publishing it')
   if e.pending_json:
-   d=json.loads(e.pending_json);populate(e,d);e.pending_json='';e.version+=1
+   lock_event(s,e.id);d=json.loads(e.pending_json);apply_limits(s,e,d);populate(e,d);e.pending_json='';e.version+=1
    from .event_people import sync_people
    sync_people(s,e,d,actor.id)
   e.status='published';e.published_at=utc()

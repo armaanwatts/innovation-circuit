@@ -49,6 +49,17 @@ def test_everything():
   first=register('first@samplemail.com');second=register('second@samplemail.com');third=register('third@samplemail.com')
   assert first['status']==second['status']=='confirmed';assert third['status']=='waitlisted'
   assert first['qr'].startswith('data:image/png;base64,')
+  increased={**data,'capacity':4,'tickets':[{**data['tickets'][0],'capacity':4}]}
+  limit_edit=c.put('/api/admin/events/'+slug,headers=headers,json=increased);assert limit_edit.status_code==200,limit_edit.text
+  assert limit_edit.json()['pending_revision'] is True
+  assert c.get('/api/events/'+slug).json()['tickets'][0]['capacity']==2
+  approved=c.post('/api/admin/events/'+slug+'/publish',headers=headers,json={});assert approved.status_code==200,approved.text
+  new_ticket=c.get('/api/events/'+slug).json()['tickets'][0]
+  assert new_ticket['id']==ticket and new_ticket['capacity']==4
+  assert c.put('/api/admin/events/'+slug,headers=headers,json={**increased,'capacity':1}).status_code==409
+  assert c.put('/api/admin/events/'+slug,headers=headers,json={**increased,'tickets':[{**increased['tickets'][0],'capacity':1}]}).status_code==409
+  assert c.put('/api/admin/events/'+slug,headers=headers,json={**increased,'tickets':[{**increased['tickets'][0],'price':5}]}).status_code==409
+
   saved_rows=c.get('/api/admin/events/'+slug+'/registrations').json()
   saved=next(r for r in saved_rows if r['reference']==first['reference'])
   assert saved['affiliation']=='York Mumbai' and saved['phone']=='+910000000000'
@@ -105,6 +116,22 @@ def test_everything():
   assert c.get('/api/certificates/verify/'+certcode).json()['valid'] is True
   assert c.post('/api/admin/certificates/'+certcode+'/issue',json={},headers=headers).status_code==409
   assert c.get('/api/admin/events/'+slug+'/certificates').json()['certificates'][0]['status']=='issued'
+  leader=c.post('/api/admin/site/items',headers=headers,json={'kind':'leadership','slug':'portrait-test','data':{'name':'Portrait Test','position':'President','photo_url':''}}).json()
+  assert c.post('/api/admin/site/items/'+leader['id']+'/publish',headers=headers,json={}).status_code==200
+  leader=next(r for r in c.get('/api/admin/site/items?kind=leadership').json() if r['id']==leader['id'])
+  saved_draft=c.put('/api/admin/site/items/'+leader['id'],headers=headers,json={'kind':'leadership','slug':'portrait-test','data':{**leader['draft'],'name':'Private draft name'}});assert saved_draft.status_code==200
+  leader=saved_draft.json()
+  portrait=io.BytesIO();Image.new('RGB',(200,300),'blue').save(portrait,format='PNG')
+  replacement=c.post('/api/admin/site/items/'+leader['id']+'/portrait',headers={**headers,'X-Content-Version':leader['updated_at']},files={'file':('portrait.png',portrait.getvalue(),'image/png')});assert replacement.status_code==200,replacement.text
+  leader=replacement.json();public_photo=next(r for r in c.get('/data/members.json').json() if r['name']=='Portrait Test')['photo_url'];assert public_photo.startswith('/media/') and c.get(public_photo).status_code==200
+  assert c.delete('/api/admin/site/items/'+leader['id']+'?permanent=true&confirm_slug=wrong',headers={**headers,'X-Content-Version':leader['updated_at']}).status_code==422
+  assert c.delete('/api/admin/site/items/'+leader['id']+'?permanent=true&confirm_slug=portrait-test',headers={**headers,'X-Content-Version':leader['updated_at']}).status_code==200
+  assert c.get('/data/members.json').json()==[] # deleting the last entry must not resurrect hardcoded fallback people
+  public_profile=c.post('/api/admin/community',headers=headers,json={'kind':'person','slug':'permanent-person','data':{'name':'Permanent Test','leadership':True,'consent':True}});assert public_profile.status_code==200,public_profile.text
+  profile=public_profile.json();profile=c.post('/api/admin/community/'+profile['id']+'/publish',headers=headers,json={}).json()
+  assert c.delete('/api/admin/community/'+profile['id']+'?permanent=true&confirm_slug=permanent-person',headers={**headers,'X-Content-Version':profile['updated_at']}).status_code==200
+  assert c.get('/people/permanent-person').status_code==404
+  assert c.get('/data/members.json').json()==[]
   person=c.post('/api/admin/people',json={'name':'Event Staff','email':'staff@york.ac.uk','password':'staffpassword-123456','role':'checkin_staff'},headers=headers)
   assert person.status_code==200,person.text
   uid=person.json()['id']

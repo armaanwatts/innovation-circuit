@@ -31,7 +31,7 @@ def lock_event(s,eid):
  elif engine.dialect.name=='sqlite':s.execute(text('BEGIN IMMEDIATE'))
 def as_public_event(s:Session,e:Event,private=False):
  from .event_people import all_people
- from .richtext import clean_story
+ from .richtext import clean_story,story_plaintext
  media=s.scalars(select(EventMedia).where(EventMedia.event_id==e.id,EventMedia.status=='published').order_by(EventMedia.created_at.asc())).all()
  cover=next((m for m in reversed(media) if m.kind=='cover'),None)
  gallery=[{'id':m.id,'url':f'/api/events/{e.slug}/media/{m.id}','caption':m.caption,'alt_text':m.alt_text} for m in media if m.kind=='gallery']
@@ -45,7 +45,7 @@ def as_public_event(s:Session,e:Event,private=False):
   'invitation_required':e.invitation_required or e.visibility=='private','eligibility':e.eligibility,
   'cover_url':cover_url,'cover_alt':cover.alt_text if cover else '', 'gallery':gallery,
   **all_people(s,e),
-  'art':e.art,'glyph':e.glyph,'description':e.description,'long':clean_story(e.long),'speaker':e.speaker,'speakerRole':e.speaker_role,
+  'art':e.art,'glyph':e.glyph,'description':story_plaintext(e.description),'long':clean_story(e.long),'speaker':e.speaker,'speakerRole':e.speaker_role,
   'agenda':json.loads(e.agenda_json or '[]'),'faqs':json.loads(e.faqs_json or '[]'),'question':e.question,
   'tickets':[{'id':t.id,'name':t.name,'description':t.description,'price':t.price/100,'capacity':t.capacity,'remaining':max(0,t.capacity-count_seats(s,e.id,t.id)), 'payment_method':t.payment_method} for t in tt]}
 
