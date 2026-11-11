@@ -98,3 +98,36 @@
   const observer=new MutationObserver(render);observer.observe(region,{childList:true});render();
  }catch{/* Preserve the event text when its poster cannot be fetched. */}
 })();
+
+// A lightweight decorative trail; native cursor and page interactions stay intact.
+(()=>{
+  const motion=matchMedia('(prefers-reduced-motion: reduce)');
+  const fine=matchMedia('(any-pointer: fine)');
+  let layer=null,lastTime=0,lastX=null,lastY=null;
+  const clear=()=>{layer?.remove();layer=null;lastX=lastY=null};
+  const allowed=()=>!motion.matches&&fine.matches&&!document.hidden;
+  const sync=()=>{if(!allowed())clear()};
+  motion.addEventListener('change',sync);fine.addEventListener('change',sync);
+  document.addEventListener('visibilitychange',sync);
+  window.addEventListener('blur',clear);
+  document.addEventListener('pointerleave',()=>{lastX=lastY=null});
+  document.addEventListener('pointermove',event=>{
+    if(event.pointerType!=='mouse'||!allowed())return;
+    const now=performance.now(),x=event.clientX,y=event.clientY;
+    if(now-lastTime<35)return;
+    if(lastX!==null&&Math.hypot(x-lastX,y-lastY)<7)return;
+    lastTime=now;lastX=x;lastY=y;
+    if(!layer){layer=document.createElement('div');layer.className='ic-cursor-stars';layer.setAttribute('aria-hidden','true');document.body.append(layer)}
+    if(layer.childElementCount>=28)layer.firstElementChild.remove();
+    const star=document.createElement('span');star.className='ic-cursor-star';
+    const size=5+Math.random()*6;
+    star.style.cssText=`left:${x}px;top:${y}px;width:${size}px;height:${size}px;--star-hue:${Math.random()>.5?'205':'285'}`;
+    layer.append(star);
+    const animation=star.animate([
+      {opacity:0,transform:'translate(-50%,-50%) scale(.4) rotate(0deg)'},
+      {opacity:.8,offset:.15},
+      {opacity:0,transform:`translate(calc(-50% + ${(Math.random()-.5)*24}px),calc(-50% + ${18+Math.random()*20}px)) scale(.1) rotate(100deg)`}
+    ],{duration:650,easing:'ease-out'});
+    animation.onfinish=()=>star.remove();
+  },{passive:true});
+})();
