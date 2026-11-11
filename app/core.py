@@ -3,7 +3,7 @@ import base64,hashlib,hmac,json,os,secrets,smtplib,ssl,struct,time,uuid,logging
 from datetime import datetime,timedelta,timezone
 from email.message import EmailMessage
 from email.utils import formataddr,format_datetime,make_msgid,parseaddr
-from .mail_templates import render_html_email
+from .mail_templates import render_html_email,ticket_email_parts
 from pathlib import Path
 from typing import Optional
 from argon2 import PasswordHasher
@@ -89,7 +89,8 @@ def email_send(to:str,subject:str,body:str,*,idempotency_key=None):
  msg['Message-ID']=make_msgid(domain=addr.rsplit('@',1)[-1])
  reply_to=os.getenv('SMTP_REPLY_TO','').strip()
  if reply_to and parseaddr(reply_to)[1]:msg['Reply-To']=reply_to
- msg.set_content(body)
+ clean_body,ticket_png,ticket_ref=ticket_email_parts(body)
+ msg.set_content(clean_body)
  msg.add_alternative(render_html_email(subject,body),subtype='html')
  # Email clients (including Gmail) block JavaScript. Instead, attach an animated
  # GIF rendered from the supplied live HTML logo, within the message itself.
@@ -100,6 +101,9 @@ def email_send(to:str,subject:str,body:str,*,idempotency_key=None):
   html_part.add_related(logo.read_bytes(),maintype='image',subtype='gif',
                         cid='<ic-logo@theinnovationcircle.online>',
                         filename='innovation-circuit-logo.gif',disposition='inline')
+
+ if ticket_png:
+  msg.get_payload()[-1].add_related(ticket_png,maintype='image',subtype='png',cid='<ic-ticket-qr>',filename=ticket_ref+'.png',disposition='inline')
 
  port=int(os.getenv('SMTP_PORT','587'))
  timeout=max(3,min(60,int(os.getenv('SMTP_TIMEOUT','15'))))

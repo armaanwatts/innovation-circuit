@@ -21,12 +21,17 @@ async def lifecycle(app:FastAPI):
  # before upgrading an existing production database.
  Base.metadata.create_all(engine)
  migrate_legacy_people()
+ from .ticket_credentials import process_reissue_campaigns
+ process_reissue_campaigns()
  retry_task=None
  if os.getenv('AUTO_DRAIN_OUTBOX','false').lower()=='true':
   import asyncio,logging
   async def drain_existing_mail():
    from .jobs import process_queue
-   try:await asyncio.to_thread(process_queue)
+   try:
+    for _ in range(5):
+     result=await asyncio.to_thread(process_queue)
+     if not result.get('processed'):break
    except Exception:logging.getLogger(__name__).error('Startup mail retry failed; review email diagnostics')
   retry_task=asyncio.create_task(drain_existing_mail())
  try:yield

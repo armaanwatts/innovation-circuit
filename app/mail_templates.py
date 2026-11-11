@@ -83,8 +83,22 @@ def _button(url: str, title: str) -> str:
             '<p style="color:#91a5a9;font-size:11px;line-height:1.7;overflow-wrap:anywhere">Button not opening? Copy this link:<br>'+_link(url,url)+'</p>')
 
 
+def ticket_email_parts(body):
+    """Only internally generated persistent ticket markers become QR attachments."""
+    m=re.search(r'^TICKET_QR: (IC-EVENT-TICKET:v2:(IC-[A-F0-9]{12}):[A-Za-z0-9_-]{43})$',body,re.M)
+    if not m:return body,None,None
+    import io,qrcode
+    image=qrcode.make(m.group(1),box_size=7,border=4);buf=io.BytesIO();image.save(buf,format='PNG')
+    return (body[:m.start()]+body[m.end():]).strip(),buf.getvalue(),m.group(2)
+
+
 def render_html_email(subject: str, body: str) -> str:
     """Render HTML from trusted plain-text transactional message, safely escaped."""
+    clean_body,qr,reference=ticket_email_parts(body)
+    if qr:
+        content=''.join(_paragraph(p.strip()) for p in re.split(r'\n\s*\n',clean_body) if p.strip())
+        content+='<div style="text-align:center;background:white;padding:20px;border-radius:12px;margin:20px 0"><img src="cid:ic-ticket-qr" width="280" alt="Your event admission QR code" style="display:block;margin:0 auto;max-width:100%;height:auto" /></div><p style="color:#d3dce6">The QR is also attached as '+safe(reference)+'.png. Save it for check-in.</p>'
+        return _shell('Your event ticket','Keep your QR ready.',subject,content)
     s=subject.lower()
     m=re.search(r'\bverification code is\s+(\d{6})\b',body,re.I)
     if m:

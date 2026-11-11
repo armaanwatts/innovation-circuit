@@ -140,22 +140,26 @@ def otp_verify(p:VerifyOTP):
   s.add(Proof(token_hash=hid(t),email=c.email,context=c.context,expires_at=utc()+timedelta(minutes=15),used=False));s.commit()
   return {'verification_token':t}
 
-def qr_token(reg:Registration,e:Event):
- raw=f'{reg.reference}:{e.slug}'
- return base64.urlsafe_b64encode((raw+':'+hid('ticket:'+raw)).encode()).decode().rstrip('=')
-def qr_image(reg:Registration,e:Event):
- img=qrcode.make('IC-EVENT-TICKET:'+qr_token(reg,e),box_size=5,border=3)
- b=io.BytesIO();img.save(b,format='PNG')
- return 'data:image/png;base64,'+base64.b64encode(b.getvalue()).decode()
+def qr_token(reg:Registration,e:Event,s=None):
+ from .ticket_credentials import token_for
+ return token_for(reg,s)
+def qr_image(reg:Registration,e:Event,s=None):
+ from .ticket_credentials import image_for
+ if s is not None:return image_for(s,reg)
+ with DB() as own:
+  result=image_for(own,reg);own.commit();return result
 def response_reg(s:Session,r:Registration):
  e=s.get(Event,r.event_id)
  return {'reference':r.reference,'event_slug':e.slug,'event_title':e.title,'event_start':e.start,'event_location':e.location,
   'name':r.name,'email':r.email,'ticket_id':r.ticket_id,'status':r.status,
-  'qr':qr_image(r,e) if r.status in ('confirmed','checked_in') else None}
+  'qr':qr_image(r,e,s) if r.status in ('confirmed','checked_in') else None}
 
 def ticket_from_token(s:Session,raw:str):
  raw=raw.strip()
  if raw.startswith('IC-EVENT-TICKET:'):raw=raw.split(':',1)[1]
+ if raw.startswith('v2:'):
+  from .ticket_credentials import verify
+  return verify(s,raw)
  try:
   contents=base64.urlsafe_b64decode(raw+'='*((-len(raw))%4)).decode()
   ref,slug,sig=contents.split(':',2)
@@ -204,7 +208,10 @@ def register(p:Register):
    reg=Registration(reference=ref,event_id=e.id,ticket_id=t.id,email=email,name=p.name.strip(),affiliation=p.affiliation.strip(),phone=p.phone.strip(),custom_answer=p.custom_answer,consent=p.marketing_consent,consent_at=utc() if p.marketing_consent else None,status=status,payment_expires_at=utc()+timedelta(hours=24 if t.payment_method=='manual' else 1) if status=='pending_payment' else None)
    s.add(reg);proof.used=True
    if inv:inv.redeemed_by=ref
-   enqueue(s,email,'Innovation Circuit · Registration received',f'Hello {reg.name},\n\nYour registration reference for {e.title} is {ref}.\nCurrent status: {status.replace("_"," ")}.\n\nRetrieve your ticket at {PUB}/events#/tickets using your registration reference and a new email verification code.\n\nInnovation Circuit')
+   if status=='confirmed':
+    from .ticket_credentials import queue_ticket
+    s.flush();queue_ticket(s,reg,e)
+   else:enqueue(s,email,'Innovation Circuit · Registration received',f'Hello {reg.name},\n\nYour registration reference for {e.title} is {ref}.\nCurrent status: {status.replace("_"," ")}.\n\nRetrieve your ticket at {PUB}/events#/tickets using your registration reference and a new email verification code.\n\nInnovation Circuit')
    s.commit()
    return with_payment_access(s,reg)
 
@@ -271,4 +278,5 @@ def with_payment_access(s,r):
    data['amount_paise']=t.price
    data['payment_method']='gateway'
   else:data['payment_method']='manual'
+ s.commit()
  return data

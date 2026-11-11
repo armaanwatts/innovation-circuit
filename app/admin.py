@@ -613,7 +613,8 @@ def offline_roster(slug:str,req:Request):
   if e.status in ('deleted','archived'):raise HTTPException(409,'This event no longer accepts check-ins')
   rs=s.scalars(select(Registration).where(Registration.event_id==e.id,Registration.status=='confirmed')).all()
   from hashlib import sha256
-  return {'event_slug':slug,'expires_at':(utc()+timedelta(hours=4)).isoformat(),'entries':[{'digest':sha256(('IC-EVENT-TICKET:'+qr_token(r,e)).encode()).hexdigest(),'reference':r.reference,'name':r.name} for r in rs], 'note':'Offline scans are provisional until the server accepts them. Never store these rosters indefinitely.'}
+  result={'event_slug':slug,'expires_at':(utc()+timedelta(hours=4)).isoformat(),'entries':[{'digest':sha256(('IC-EVENT-TICKET:'+qr_token(r,e,s)).encode()).hexdigest(),'reference':r.reference,'name':r.name} for r in rs], 'note':'Offline scans are provisional until the server accepts them. Never store these rosters indefinitely.'}
+  s.commit();return result
 @router.post('/events/{slug}/sync-checkin')
 def sync_checkins(slug:str,p:SyncIn,req:Request):
  with DB() as s:

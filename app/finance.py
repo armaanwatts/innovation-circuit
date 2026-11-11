@@ -55,7 +55,8 @@ def confirm_payment(s,r,paid_id,source):
  if r.status!='pending_payment' or not unexpired(r.payment_expires_at):raise HTTPException(409,'Reservation has expired')
  r.status='confirmed';r.payment_ref=paid_id;r.payment_expires_at=None
  e=s.get(Event,r.event_id)
- enqueue(s,r.email,'Innovation Circuit · Payment confirmed',f'Your payment for {e.title} is confirmed. Your ticket reference is {r.reference}. Retrieve your QR ticket with email verification.\n{os.getenv("PUBLIC_BASE_URL","http://127.0.0.1:8000")}/events#/tickets')
+ from .ticket_credentials import queue_ticket
+ queue_ticket(s,r,e)
  audit(s,'payment-provider','payment.confirmed',r.reference,{'provider':source,'payment_id':paid_id})
 @router.post('/payments/verify')
 def verify_checkout(p:Verify):
@@ -117,7 +118,8 @@ def action(slug:str,p:FinanceAction,req:Request):
    if r.status!='pending_payment' or t.payment_method!='manual':raise HTTPException(409,'Registration is not pending manual payment')
    if not unexpired(r.payment_expires_at):raise HTTPException(409,'Payment deadline expired')
    r.status='confirmed';r.payment_ref='manual:'+actor.id;r.payment_expires_at=None
-   enqueue(s,r.email,'Innovation Circuit · Registration confirmed',f'Your manual payment has been verified. Your ticket reference is {r.reference}.')
+   from .ticket_credentials import queue_ticket
+   queue_ticket(s,r,e)
   elif p.action=='cancel':
    if r.status in ('cancelled','checked_in'):raise HTTPException(409,'Cannot cancel registration')
    if not p.reason.strip():raise HTTPException(400,'Cancellation requires a reason')
