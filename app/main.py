@@ -43,6 +43,8 @@ async def lifecycle(app:FastAPI):
 app=FastAPI(title='Innovation Circuit — Integrated Website and Events',docs_url=None,redoc_url=None,lifespan=lifecycle)
 app.include_router(public_router)
 app.include_router(admin_router)
+from .registration_records import router as registration_records_router
+app.include_router(registration_records_router)
 app.include_router(finance_router)
 from .expenses import router as expense_router
 app.include_router(expense_router)

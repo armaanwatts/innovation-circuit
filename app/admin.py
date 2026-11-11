@@ -353,7 +353,7 @@ def list_admin_events(req:Request,include_removed:bool=False):
   es=s.scalars(select(Event).order_by(Event.created_at.desc())).all()
   result=[]
   for e in es:
-   allowed={c:any(permitted(s,u.id,c,k,v) for k,v in [('society','*'),('division',e.division),('event',e.slug)]) for c in ('events.edit','events.publish','events.archive','events.delete','registrations.view','checkin.access','certificates.draft','certificates.issue','finance.view','invitations.manage')}
+   allowed={c:any(permitted(s,u.id,c,k,v) for k,v in [('society','*'),('division',e.division),('event',e.slug)]) for c in ('events.edit','events.publish','events.archive','events.delete','registrations.view','registrations.export','checkin.access','certificates.draft','certificates.issue','finance.view','invitations.manage')}
    # Removed events are visible only when explicitly requested by a member allowed to restore them.
    if e.status=='deleted' and (not include_removed or not allowed['events.delete']):continue
    if any(allowed.values()):
@@ -471,9 +471,9 @@ def restore_event(slug:str,req:Request):
 def attendees(slug:str,req:Request):
  with DB() as s:
   e=event_or_404(s,slug,False);actor=event_access(req,s,e,'registrations.view')
-  detailed=any(permitted(s,actor.id,x) or permitted(s,actor.id,x,'event',slug) for x in ('registrations.manage','finance.view'))
-  rs=s.scalars(select(Registration).where(Registration.event_id==e.id).order_by(Registration.created_at.desc())).all()
-  return [{'reference':r.reference,'name':r.name,'email':r.email if detailed else (r.email[0]+'***@'+r.email.split('@')[-1]),'status':r.status,'ticket_id':r.ticket_id,'created_at':r.created_at.isoformat(),'checked_in_at':r.checked_in_at.isoformat() if r.checked_in_at else None,'affiliation':r.affiliation if detailed else None} for r in rs]
+  from .registration_records import allowed,records
+  detailed=any(allowed(s,actor,e,cap) for cap in ('registrations.manage','finance.view','registrations.export'))
+  return records(s,e,detailed)
 @router.get('/events/{slug}/roster')
 def checkin_roster(slug:str,req:Request):
  """Check-in staff receive only attendance-essential fields, never email or phone."""

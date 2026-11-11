@@ -30,7 +30,7 @@ def test_everything():
   login=c.post('/api/admin/login',json={'email':'root@york.ac.uk','password':'supersecret-password-123','totp':get_totp(secret)})
   assert login.status_code==200,login.text
   headers={'X-CSRF-Token':login.json()['csrf']}
-  data={'slug':'founder-dialogue','title':'Founder Dialogue','category':'Guest lecture','start':'2027-05-24T13:30:00+05:30','capacity':2,'venue':'Gateway Suite','location':'University of York, Mumbai','description':'Candid conversation with founders','long':'Real organiser-authored event','speaker':'Guest speaker','division':'ai','tickets':[{'name':'General admission','price':0,'capacity':2,'payment_method':'manual'}]}
+  data={'slug':'founder-dialogue','title':'Founder Dialogue','category':'Guest lecture','start':'2027-05-24T13:30:00+05:30','capacity':2,'venue':'Gateway Suite','location':'University of York, Mumbai','question':'What would you like to learn?','description':'Candid conversation with founders','long':'Real organiser-authored event','speaker':'Guest speaker','division':'ai','tickets':[{'name':'General admission','price':0,'capacity':2,'payment_method':'manual'}]}
   draft=c.post('/api/admin/events',json=data,headers=headers)
   assert draft.status_code==200,draft.text
   slug=draft.json()['slug'];assert c.get('/api/events').json()==[]
@@ -43,12 +43,31 @@ def test_everything():
    otp=c.post('/api/otp/start',json={'email':email,'event_slug':slug});assert otp.status_code==200,otp.text
    challenge=otp.json()['id'];code=re.search(r'code is (\d{6})',emails[-1][2]).group(1)
    proof=c.post('/api/otp/verify',json={'challenge_id':challenge,'code':code});assert proof.status_code==200,proof.text
-   r=c.post('/api/registrations',json={'event_slug':slug,'ticket_id':ticket,'verification_token':proof.json()['verification_token'],'email':email,'name':'Real Person','marketing_consent':False})
+   r=c.post('/api/registrations',json={'event_slug':slug,'ticket_id':ticket,'verification_token':proof.json()['verification_token'],'email':email,'name':'Real Person','affiliation':'York Mumbai','phone':'+910000000000','custom_answer':'=TEST()\nAI security','marketing_consent':False,'terms_accepted':True})
    assert r.status_code==200,r.text
    return r.json()
   first=register('first@samplemail.com');second=register('second@samplemail.com');third=register('third@samplemail.com')
   assert first['status']==second['status']=='confirmed';assert third['status']=='waitlisted'
   assert first['qr'].startswith('data:image/png;base64,')
+  saved_rows=c.get('/api/admin/events/'+slug+'/registrations').json()
+  saved=next(r for r in saved_rows if r['reference']==first['reference'])
+  assert saved['affiliation']=='York Mumbai' and saved['phone']=='+910000000000'
+  assert saved['custom_answer']=='=TEST()\nAI security' and saved['custom_question']=='What would you like to learn?'
+  assert saved['terms_accepted'] is True and saved['marketing_consent'] is False
+  assert 'verification_token' not in saved['form_snapshot'] and 'invitation_code' not in saved['form_snapshot']
+  with DB() as s:
+   e=s.scalar(select(Event).where(Event.slug==slug));e.question='Changed later';s.commit()
+  assert c.get('/api/admin/events/'+slug+'/registrations').json()[0]['custom_question']=='What would you like to learn?'
+  roster_csv=c.get('/api/admin/events/'+slug+'/registrations.csv');assert roster_csv.status_code==200 and "'=TEST()" in roster_csv.text and 'York Mumbai' in roster_csv.text
+  with DB() as s:
+   viewer=User(id=new_id(),email='limited@example.com',name='Limited viewer',pass_hash=ph.hash('viewer-password-123'),totp_secret=secret);s.add(viewer);s.flush();s.add(Role(id=new_id(),user_id=viewer.id,role='certificate_manager',scope_kind='society',scope_id='*'));s.commit()
+  with TestClient(app) as limited:
+   assert limited.post('/api/admin/login',json={'email':'limited@example.com','password':'viewer-password-123','totp':get_totp(secret)}).status_code==200
+   restricted=limited.get('/api/admin/events/'+slug+'/registrations').json()[0]
+   assert not restricted['can_view_details'] and 'phone' not in restricted and 'custom_answer' not in restricted and 'form_snapshot' not in restricted
+   assert limited.get('/api/admin/events/'+slug+'/registrations.csv').status_code==403
+  with TestClient(app) as anonymous:assert anonymous.get('/api/admin/events/'+slug+'/registrations.csv').status_code==401
+
   lookup=c.post('/api/tickets/retrieve/start',json={'email':'first@samplemail.com','reference':first['reference']})
   assert lookup.status_code==200
   code=re.search(r'code is (\d{6})',emails[-1][2]).group(1)

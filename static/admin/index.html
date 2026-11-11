@@ -201,8 +201,10 @@ async function registrationsPage(){
   const event=events.find(e=>e.slug===activeEvent)||{};
   const rows=await api('/admin/events/'+encodeURIComponent(activeEvent)+'/registrations');
   const canInvite=!!event.allowed_actions?.['invitations.manage'];
-  const people=rows.length?`<table class="tbl"><thead><tr><th>Reference</th><th>Name</th><th>Email</th><th>Status</th><th>Check-in</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.reference)}</td><td>${esc(r.name)}</td><td>${esc(r.email)}</td><td><span class="tag">${esc(r.status)}</span></td><td>${r.checked_in_at?'✓ Attended':'—'}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">No registrations yet.</div>';
+  const people=rows.length?`<table class="tbl"><thead><tr><th>Reference</th><th>Name</th><th>Email</th><th>Status</th><th>Check-in</th><th>Saved form</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.reference)}</td><td>${esc(r.name)}</td><td>${esc(r.email)}</td><td><span class="tag">${esc(r.status)}</span></td><td>${r.checked_in_at?'✓ Attended':'—'}</td><td>${r.can_view_details?`<button class="btn tiny" data-registration-details="${esc(r.reference)}">View details</button>`:'Restricted'}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">No registrations yet.</div>';
   $('#view').insertAdjacentHTML('beforeend',`<div class="panel tbl-wrap">${people}</div>`);
+  if(event.allowed_actions?.['registrations.export'])$('#view .tbl-wrap').insertAdjacentHTML('afterbegin',`<div class="actions" style="margin-bottom:14px"><a class="btn" href="/api/admin/events/${encodeURIComponent(activeEvent)}/registrations.csv" download>Download attendee roster CSV</a></div>`);
+  document.querySelectorAll('[data-registration-details]').forEach(b=>b.onclick=()=>registrationDetails(rows.find(r=>r.reference===b.dataset.registrationDetails)));
   if(!canInvite)return;
   const date=event.start?new Date(event.start).toLocaleString('en-IN',{timeZone:'Asia/Kolkata',dateStyle:'full',timeStyle:'short'})+' IST':'To be confirmed';
   $('#view').insertAdjacentHTML('beforeend',`<div class="panel" style="margin-top:16px">
@@ -562,4 +564,5 @@ theme();api('/admin/me').then(x=>{auth=x;bootstrap()}).catch(()=>loginScreen());
 <script src="/site-assets/navigation-guard.js"></script>
 <script src="/site-assets/finance-tools.js?v=20261111-receipts"></script>
 <script src="/site-assets/certificate-attendance.js?v=20261111"></script>
+<script src="/site-assets/registration-records.js?v=20261111"></script>
 </body></html>

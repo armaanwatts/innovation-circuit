@@ -78,6 +78,7 @@ class Register(BaseModel):
  custom_answer:str=Field(default='',max_length=4000)
  invitation_code:str=Field(default='',max_length=150)
  marketing_consent:bool=False
+ terms_accepted:bool|None=None
 class Lookup(BaseModel):
  # A guest can retrieve by verified email OR by their printed registration reference.
  email:EmailStr|None=None
@@ -205,8 +206,11 @@ def register(p:Register):
     raise HTTPException(503,'Online payments are not enabled for this event')
    status='waitlisted' if event_full(s,e,t) else 'pending_payment' if price>0 else 'confirmed'
    ref='IC-'+secrets.token_hex(6).upper()
+   if p.terms_accepted is False:raise HTTPException(400,'Confirm the registration terms before submitting')
    reg=Registration(reference=ref,event_id=e.id,ticket_id=t.id,email=email,name=p.name.strip(),affiliation=p.affiliation.strip(),phone=p.phone.strip(),custom_answer=p.custom_answer,consent=p.marketing_consent,consent_at=utc() if p.marketing_consent else None,status=status,payment_expires_at=utc()+timedelta(hours=24 if t.payment_method=='manual' else 1) if status=='pending_payment' else None)
    s.add(reg);proof.used=True
+   from .registration_records import save_form
+   save_form(s,reg,e,t,p,inv)
    if inv:inv.redeemed_by=ref
    if status=='confirmed':
     from .ticket_credentials import queue_ticket
