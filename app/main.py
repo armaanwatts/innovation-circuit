@@ -74,6 +74,10 @@ def home():
  # Each deployment must load its current CMS bundle, including existing browsers.
  version=os.getenv('RENDER_GIT_COMMIT','20261110-poster')
  source=(ROOT/'static'/'index.html').read_text(encoding='utf-8')
+ source=source.replace('<a class="nav-top-link" href="#disciplines">Divisions</a>','<a class="nav-top-link" href="#disciplines">Divisions</a><a class="nav-top-link" href="/gallery">Gallery</a>')
+ source=source.replace('<li><a href="#moments">Gallery <span aria-hidden="true">↗</span></a></li>','')
+ source=source.replace('href="#moments">Gallery','href="/gallery">Gallery')
+ source=source.replace('<a class="text-link" href="#social">See the latest updates','<a class="text-link" href="/gallery">View full gallery')
  for asset in ('site.js','site.css'):
   source=source.replace('/site-assets/'+asset+'?v=20261107','/site-assets/'+asset+'?v='+version)
  return HTMLResponse(source,headers={'Cache-Control':'no-store'})

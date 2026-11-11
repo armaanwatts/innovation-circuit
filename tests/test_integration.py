@@ -21,6 +21,8 @@ def test_everything():
  Base.metadata.drop_all(engine);Base.metadata.create_all(engine)
  with TestClient(app) as c:
   assert c.get('/api/events').json()==[]
+  home=c.get('/').text;assert 'href="/gallery">Gallery' in home and 'href="#moments">Gallery' not in home
+  assert c.get('/gallery').status_code==200
   assert c.get('/api/admin/events').status_code==401
   secret=totp_secret();user=User(id=new_id(),email='root@york.ac.uk',name='Root Admin',pass_hash=ph.hash('supersecret-password-123'),totp_secret=secret)
   with DB() as s:

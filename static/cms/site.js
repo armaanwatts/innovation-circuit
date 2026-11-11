@@ -57,7 +57,27 @@
 
 (async()=>{try{const r=await fetch('/api/site/public');if(!r.ok)return;const data=await r.json();const settings=Object.fromEntries((data.settings||[]).map(x=>[x.key,x.value]));for(const[key,selectors]of Object.entries({hero_headline:['.hero h1','.copy h1'],hero_eyebrow:['.hero .eyebrow','.copy .eyebrow'],hero_lead:['.hero .lead','.copy .sub']})){if(settings[key]!==undefined){const element=selectors.map(q=>document.querySelector(q)).find(Boolean);if(element)element.textContent=settings[key]}}if(settings.hero_cta_url){const link=document.querySelector('.hero .btn,.copy .btn');if(link){link.href=settings.hero_cta_url;if(settings.hero_cta_label)link.textContent=settings.hero_cta_label}}if(settings.homepage_sections!==undefined){const shown=new Set(settings.homepage_sections.split(',').map(x=>x.trim()));for(const id of ['about','members','faculty','projects','events','social','contact','community-highlights','disciplines','join','believe','moments']){const node=document.getElementById(id);if(node)node.hidden=!shown.has(id)}}}catch{}})();
 
-(async()=>{try{const r=await fetch('/api/community?kind=gallery&homepage=true');if(!r.ok)return;const rows=await r.json();const section=document.getElementById('moments');if(!rows.length||!section)return;let grid=document.getElementById('cms-home-gallery');if(!grid){grid=document.createElement('div');grid.id='cms-home-gallery';grid.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:20px;margin-top:25px';section.append(grid)}for(const d of rows){const figure=document.createElement('figure'),img=document.createElement('img'),caption=document.createElement('figcaption');img.src=d.image_url;img.srcset=d.image_url+'?w=360 360w, '+d.image_url+'?w=720 720w, '+d.image_url+'?w=1440 1440w';img.sizes='(max-width:620px) 100vw, 33vw';img.alt=d.alt||d.title;img.loading='lazy';img.style.cssText='width:100%;height:280px;object-fit:cover;border-radius:20px';caption.textContent=d.title;figure.style.margin='0';figure.append(img,caption);grid.append(figure)}}catch{}})();
+(async()=>{
+ const section=document.getElementById('moments');if(!section)return;
+ const label=section.querySelector('.lab');if(label)label.textContent='PHOTO & VIDEO GALLERY';
+ const lead=section.querySelector('.lead');if(lead)lead.textContent='Sessions, projects and moments from life at Innovation Circuit.';
+ const cta=section.querySelector('.section-header a');if(cta){cta.href='/gallery';cta.textContent='View full gallery ↗'}
+ const grid=document.createElement('div');grid.id='cms-home-gallery';grid.className='ic-home-gallery';
+ section.querySelector('.moments-grid')?.replaceWith(grid);if(!grid.isConnected)section.append(grid);
+ const note=document.createElement('div');note.className='ic-gallery-empty';note.setAttribute('role','status');note.textContent='Loading the gallery…';grid.append(note);
+ try{
+  const response=await fetch('/api/community?kind=gallery',{cache:'no-store'});if(!response.ok)throw Error('Gallery unavailable');const all=await response.json();
+  const featured=all.filter(x=>x.homepage||x.targets?.includes('home'));const photos=(featured.length?featured:all).filter(x=>x.image_url).slice(0,6);grid.replaceChildren();
+  if(!photos.length){note.textContent='Our gallery is getting started. Photos from sessions, projects and society life will appear here.';grid.append(note);return}
+  for(const d of photos){
+   const figure=document.createElement('figure'),link=document.createElement('a'),image=document.createElement('img'),caption=document.createElement('figcaption');
+   link.href='/gallery'+(d.event_slug?'?event='+encodeURIComponent(d.event_slug):'');link.setAttribute('aria-label','View gallery: '+(d.title||'Society photo'));
+   image.src=d.image_url;image.alt=d.alt||d.title||'Innovation Circuit gallery photo';image.loading='lazy';image.decoding='async';image.width=720;image.height=480;
+   if(d.image_url.startsWith('/community-media/')){image.srcset=d.image_url+'?w=360 360w, '+d.image_url+'?w=720 720w, '+d.image_url+'?w=1440 1440w';image.sizes='(max-width:620px) 100vw, 33vw'}
+   caption.textContent=d.title||'';link.append(image);figure.append(link,caption);grid.append(figure);
+  }
+ }catch{note.textContent='The gallery is temporarily unavailable. Open the full gallery to try again.';grid.replaceChildren(note)}
+})();
 
 /* The homepage's legacy event card must render the same published cover as /events. */
 (async()=>{
