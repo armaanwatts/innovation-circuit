@@ -172,7 +172,13 @@ def require_csrf(req:Request,s:Session,token:SessionToken):
   header=req.headers.get('x-csrf-token','')
   if not hmac.compare_digest(hid(header),token.csrf_hash):raise HTTPException(403,'CSRF token missing or invalid')
 
+def removed_role_keys(s:Session):
+ from .models import SiteContent
+ if 'removed_role_keys' not in s.info:s.info['removed_role_keys']=set(s.scalars(select(SiteContent.slug).where(SiteContent.kind=='removed_role')).all())
+ return s.info['removed_role_keys']
+
 def role_permissions(s:Session,role_name:str):
+ if role_name in removed_role_keys(s):return set()
  if role_name in DEFAULT_ROLES:return DEFAULT_ROLES[role_name]
  definition=s.get(RoleDefinition,role_name)
  if not definition:return set()
@@ -180,8 +186,9 @@ def role_permissions(s:Session,role_name:str):
  except (ValueError,TypeError):return set()
 
 def role_choices(s:Session):
+ removed=removed_role_keys(s)
  return [{'key':key,'label':key.replace('_',' ').title(),'description':'Built-in role',
-          'permissions':sorted(caps),'built_in':True} for key,caps in DEFAULT_ROLES.items()] + [
+          'permissions':sorted(caps),'built_in':True} for key,caps in DEFAULT_ROLES.items() if key not in removed] + [
           {'key':r.key,'label':r.label,'description':r.description,
            'permissions':sorted(role_permissions(s,r.key)),'built_in':False} for r in s.scalars(select(RoleDefinition).order_by(RoleDefinition.label)).all()]
 

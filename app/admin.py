@@ -8,10 +8,10 @@ from pathlib import Path
 from fastapi import APIRouter,HTTPException,Request,UploadFile,File,Form
 from fastapi.responses import FileResponse,StreamingResponse
 from pydantic import BaseModel,Field,EmailStr
-from sqlalchemy import select,delete,func
+from sqlalchemy import select,delete,func,text
 from sqlalchemy.orm import Session
-from .core import DB,ROOT,PUB,SECRET,CAPABILITIES,DEFAULT_ROLES,ph,totp_valid,totp_secret,totp_uri,request_session,require_csrf,session_csrf,require,permitted,hid,new_id,utc,unexpired,enqueue,email_send,audit,aware,COOKIE_SECURE,role_choices,role_permissions
-from .models import User,Role,PermissionOverride,SessionToken,Event,TicketCategory,Registration,Invitation,AttendanceSync,Certificate,CertificateTemplate,Audit,Notification,LoginAttempt,RoleDefinition,EventPeopleMigration,EventPerson
+from .core import DB,ROOT,PUB,SECRET,CAPABILITIES,DEFAULT_ROLES,ph,totp_valid,totp_secret,totp_uri,request_session,require_csrf,session_csrf,require,permitted,hid,new_id,utc,unexpired,enqueue,email_send,audit,aware,COOKIE_SECURE,role_choices,role_permissions,removed_role_keys
+from .models import User,Role,PermissionOverride,SessionToken,Event,TicketCategory,Registration,Invitation,AttendanceSync,Certificate,CertificateTemplate,Audit,Notification,LoginAttempt,RoleDefinition,EventPeopleMigration,EventPerson,SiteContent
 from .richtext import clean_story
 from .public import as_public_event,lock_event,event_full,event_or_404,qr_token,ticket_from_token,response_reg,categories,count_seats
 
@@ -178,7 +178,7 @@ def me(req:Request):
   if t.csrf_hash!=hid(new_csrf):t.csrf_hash=hid(new_csrf);s.commit()
   allowed=[k for k in CAPABILITIES if permitted(s,u.id,k)]
   scoped=[{'role':r.role,'scope_kind':r.scope_kind,'scope_id':r.scope_id} for r in roles if unexpired(r.expires_at)]
-  return {'id':u.id,'name':u.name,'email':u.email,'csrf':new_csrf,'roles':scoped,'allowed_society':allowed,'capabilities':CAPABILITIES,'role_options':[r['key'] for r in role_choices(s)],'role_definitions':role_choices(s)}
+  return {'id':u.id,'name':u.name,'email':u.email,'csrf':new_csrf,'roles':scoped,'allowed_society':allowed,'capabilities':CAPABILITIES,'role_options':[r['key'] for r in role_choices(s)],'role_definitions':role_choices(s),'removed_roles':[{'key':key,'label':key.replace('_',' ').title()} for key in sorted(removed_role_keys(s))]}
 @router.get('/permissions/catalog')
 def catalog(req:Request):
  with DB() as s:require(req,s,'permissions.manage');return {'capabilities':CAPABILITIES,'roles':role_choices(s)}
@@ -225,7 +225,15 @@ def edit_role_template(key:str,p:RoleDefinitionIn,req:Request):
 @router.delete('/role-templates/{key}')
 def remove_role_template(key:str,req:Request):
  with DB() as s:
-  actor=require(req,s,'permissions.manage');r=s.get(RoleDefinition,key)
+  actor=require(req,s,'permissions.manage')
+  lock_role_catalog(s)
+  if key in DEFAULT_ROLES:
+   require_superadmin_role(s,actor)
+   if key=='superadmin':raise HTTPException(409,'The Super Admin system role cannot be removed')
+   if s.scalar(select(Role.id).where(Role.role==key).limit(1)):raise HTTPException(409,'Role is assigned to staff. Reassign staff and remove every existing assignment before removing this role.')
+   if key not in removed_role_keys(s):s.add(SiteContent(id=new_id(),kind='removed_role',slug=key,status='draft',draft_json='{}',updated_by=actor.id))
+   audit(s,actor.id,'role_template.built_in_removed',key,{});s.commit();return {'ok':True}
+  r=s.get(RoleDefinition,key)
   if not r:raise HTTPException(404,'Custom role not found or built-in role is read-only')
   if s.scalar(select(Role.id).where(Role.role==key).limit(1)):
    raise HTTPException(409,'Role is assigned to staff. Remove those assignments before deleting it.')
@@ -243,7 +251,8 @@ def people(req:Request):
 def create_staff(p:StaffCreate,req:Request):
  with DB() as s:
   actor=require(req,s,'permissions.manage')
-  if p.role not in DEFAULT_ROLES and not s.get(RoleDefinition,p.role):raise HTTPException(400,'Unrecognised role')
+  lock_role_catalog(s)
+  if p.role not in {r['key'] for r in role_choices(s)}:raise HTTPException(400,'Unrecognised or removed role')
   if s.scalar(select(User).where(User.email==str(p.email).lower())):raise HTTPException(409,'Staff email already exists')
   secret=totp_secret();u=User(id=new_id(),email=str(p.email).lower(),name=p.name.strip(),pass_hash=ph.hash(p.password),totp_secret=secret,active=True)
   s.add(u);s.flush();s.add(Role(id=new_id(),user_id=u.id,role=p.role,scope_kind='society',scope_id='*'))
@@ -266,7 +275,8 @@ def add_role(uid:str,p:RoleIn,req:Request):
  if p.scope_kind not in ('society','division','event'):raise HTTPException(400,'Invalid scope')
  with DB() as s:
   actor=require(req,s,'permissions.manage')
-  if p.role not in DEFAULT_ROLES and not s.get(RoleDefinition,p.role):raise HTTPException(400,'Unrecognised role')
+  lock_role_catalog(s)
+  if p.role not in {r['key'] for r in role_choices(s)}:raise HTTPException(400,'Unrecognised or removed role')
   u=s.get(User,uid)
   if not u:raise HTTPException(404,'User not found')
   expiry=None
@@ -673,3 +683,21 @@ def notifications(req:Request):
  with DB() as s:
   require(req,s,'audit.view');rows=s.scalars(select(Notification).order_by(Notification.created_at.desc()).limit(100)).all()
   return [{'id':n.id,'to':n.recipient,'subject':n.subject,'status':n.status,'attempts':n.attempts,'last_error':n.last_error} for n in rows]
+
+
+def lock_role_catalog(s):
+ # Serialise role assignment and removal across PostgreSQL workers.
+ if s.bind.dialect.name=='postgresql':s.execute(text('SELECT pg_advisory_xact_lock(761309812)'))
+ s.info.pop('removed_role_keys',None)
+
+def require_superadmin_role(s,actor):
+ if not any(r.role=='superadmin' and r.scope_kind=='society' and unexpired(r.expires_at) for r in s.scalars(select(Role).where(Role.user_id==actor.id)).all()):raise HTTPException(403,'Only Super Admin can remove or restore built-in roles')
+
+@router.post('/role-templates/{key}/restore')
+def restore_builtin_role(key:str,req:Request):
+ with DB() as s:
+  actor=require(req,s,'permissions.manage');require_superadmin_role(s,actor);lock_role_catalog(s)
+  if key not in DEFAULT_ROLES:raise HTTPException(404,'Built-in role not found')
+  row=s.scalar(select(SiteContent).where(SiteContent.kind=='removed_role',SiteContent.slug==key))
+  if row:s.delete(row)
+  audit(s,actor.id,'role_template.built_in_restored',key,{});s.commit();return {'ok':True}
