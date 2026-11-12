@@ -235,8 +235,9 @@ def remove_role_template(key:str,req:Request):
 @router.get('/people')
 def people(req:Request):
  with DB() as s:
-  require(req,s,'people.manage');users=s.scalars(select(User).order_by(User.created_at.desc())).all()
-  return [{'id':u.id,'name':u.name,'email':u.email,'active':u.active,'roles':[{'id':r.id,'role':r.role,'scope_kind':r.scope_kind,'scope_id':r.scope_id,'expires_at':str(r.expires_at or '')} for r in s.scalars(select(Role).where(Role.user_id==u.id))],
+  from .models import PersonIdentity
+  require(req,s,'people.manage');identities={i.account_id:i for i in s.scalars(select(PersonIdentity)).all() if i.account_id};users=s.scalars(select(User).order_by(User.created_at.desc())).all()
+  return [{'id':u.id,'name':u.name,'email':u.email,'active':u.active,'username':identities[u.id].username if u.id in identities else '', 'profile_id':identities[u.id].profile_id if u.id in identities else '', 'roles':[{'id':r.id,'role':r.role,'scope_kind':r.scope_kind,'scope_id':r.scope_id,'expires_at':str(r.expires_at or '')} for r in s.scalars(select(Role).where(Role.user_id==u.id))],
    'overrides':[{'capability':x.capability,'state':x.state,'scope_kind':x.scope_kind,'scope_id':x.scope_id} for x in s.scalars(select(PermissionOverride).where(PermissionOverride.user_id==u.id))]} for u in users]
 @router.post('/people')
 def create_staff(p:StaffCreate,req:Request):

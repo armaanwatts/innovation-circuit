@@ -254,3 +254,10 @@ class SiteContent(Base):
  created_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=utc)
  updated_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=utc)
  __table_args__=(UniqueConstraint('kind','slug',name='uq_site_kind_slug'),)
+
+class PersonIdentity(Base):
+ """Private account association; never an access grant or public account directory."""
+ __tablename__='person_identities'
+ profile_id:Mapped[str]=mapped_column(String(36),ForeignKey('site_content.id'),primary_key=True)
+ username:Mapped[str]=mapped_column(String(150),unique=True,index=True)
+ account_id:Mapped[str|None]=mapped_column(String(36),ForeignKey('users.id'),unique=True,nullable=True)

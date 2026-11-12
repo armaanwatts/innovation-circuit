@@ -1,7 +1,7 @@
 """Keep managed people sections explicit, including an intentionally empty carousel."""
 import json
 from sqlalchemy import select
-from .models import SiteContent
+from .models import SiteContent,PersonIdentity
 from .core import new_id
 
 def mark_section(s,section,actor,canonical=False):
@@ -18,4 +18,6 @@ def delete_profile_records(s,row,actor):
  for other in s.scalars(select(SiteContent).where(SiteContent.kind.in_(['community_revision','event_profile_link']))).all():
   data=json.loads(other.draft_json or '{}')
   if data.get('parent')==row.id or data.get('profile_id')==row.id:s.delete(other)
+ identity=s.get(PersonIdentity,row.id)
+ if identity:s.delete(identity);s.flush()
  s.delete(row)

@@ -19,8 +19,8 @@ router=APIRouter(tags=['website cms'])
 KINDS={'project','leadership','faculty','social','stat','settings','page','division','story','announcement'}
 FIELDS={
  'project':{'title':180,'category':85,'status':45,'description':1200,'division':80,'contributors':240,'url':500,'image_url':350,'display_order':0},
- 'leadership':{'name':150,'position':130,'degree':180,'photo_url':350,'profile_url':500,'display_order':0},
- 'faculty':{'name':150,'position':130,'degree':180,'photo_url':350,'profile_url':500,'display_order':0},
+ 'leadership':{'name':150,'position':130,'degree':180,'photo_url':350,'profile_url':500,'profile_id':36,'display_order':0},
+ 'faculty':{'name':150,'position':130,'degree':180,'photo_url':350,'profile_url':500,'profile_id':36,'display_order':0},
  'social':{'title':180,'platform':20,'url':500,'date':35,'caption':4000,'image_url':350,'topic':120,'event_slug':150,'homepage':10,'featured':10,'display_order':0},
  'stat':{'label':110,'value':60,'description':200,'display_order':0},
  'settings':{'key':55,'value':10000,'display_order':0},
@@ -94,6 +94,16 @@ def public_items(s,kind):
    from .community import public_record
    d=public_record(s,r,d)
   else:d={k:v for k,v in d.items() if k not in ('owner_id','editors','review_note','review_state','consent')}
+  if kind in ('leadership','faculty') and d.get('profile_id'):
+   linked=s.get(SiteContent,d['profile_id'])
+   if not linked or linked.kind!='person' or linked.status!='published':continue
+   if linked and linked.kind=='person' and linked.status=='published':
+    approved=json.loads(linked.published_json or '{}')
+    if not approved.get('consent') or not approved.get('visible',True):continue
+    if approved.get('consent') and approved.get('visible',True):
+     d.update({k:approved.get(k,'') for k in ('name','position','degree')})
+     d['profile_url']='/people/'+linked.slug;d['username']=approved.get('username') or linked.slug
+     d['photo_url']='/community-media/'+linked.id+'/'+approved['image'] if approved.get('image') else approved.get('photo_url','')
   result.append({**d,'slug':r.slug})
  return result
 
@@ -122,7 +132,7 @@ def members_json():
   result=sort(public_items(s,'leadership')) if existing else fallback_people('leadership')
   return [{'id':x.get('id',str(i)),'name':x.get('name',''),'position':x.get('position',''),
            'degree':x.get('degree',''),'photo_url':x.get('photo_url',''),'display_order':x.get('display_order',i),
-           'published':True} for i,x in enumerate(result)]
+           'profile_url':x.get('profile_url',''),'username':x.get('username',''),'published':True} for i,x in enumerate(result)]
 
 @router.get('/data/faculty.json')
 def faculty_json():
@@ -133,7 +143,7 @@ def faculty_json():
   result=sort(public_items(s,'faculty')) if existing else fallback_people('faculty')
   return [{'id':x.get('id',str(i)),'name':x.get('name',''),'position':x.get('position',''),
            'degree':x.get('degree',''),'photo_url':x.get('photo_url',''),'display_order':x.get('display_order',i),
-           'published':True} for i,x in enumerate(result)]
+           'profile_url':x.get('profile_url',''),'username':x.get('username',''),'published':True} for i,x in enumerate(result)]
 
 @router.get('/data/social.json')
 def social_json():
@@ -167,6 +177,8 @@ def create_item(p:ContentIn,req:Request):
  data=cleaned(p.kind,p.data)
  with DB() as s:
   actor=require(req,s,'content.manage')
+  from .person_identity import validate_placement_link
+  validate_placement_link(s,p.kind,data)
   existing=s.scalar(select(SiteContent.id).where(SiteContent.kind==p.kind,SiteContent.slug==p.slug))
   if existing:raise HTTPException(409,'This slug already exists in this section')
   row=SiteContent(id=new_id(),kind=p.kind,slug=p.slug,draft_json=json.dumps(data),status='draft',updated_by=actor.id)
@@ -180,6 +192,8 @@ def update_item(item_id:str,p:ContentIn,req:Request):
   actor=require(req,s,'content.manage');row=s.scalar(select(SiteContent).where(SiteContent.id==item_id).with_for_update())
   if not row or row.kind not in KINDS:raise HTTPException(404,'Content not found')
   if row.kind!=p.kind or row.slug!=p.slug:raise HTTPException(422,'Content type and identifier cannot change')
+  from .person_identity import validate_placement_link
+  validate_placement_link(s,p.kind,data)
   if row.kind=='project':data={**json.loads(row.draft_json or '{}'),**data}
   data['review_state']='draft'
   row.draft_json=json.dumps(data);row.updated_at=utc();row.updated_by=actor.id
@@ -193,6 +207,8 @@ def publish_item(item_id:str,req:Request):
   if req.headers.get('x-content-version') and req.headers['x-content-version']!=aware(row.updated_at).isoformat():raise HTTPException(409,'This draft changed. Review the latest version before publishing.')
   original=json.loads(row.draft_json)
   data=cleaned(row.kind,original)
+  from .person_identity import validate_placement_link
+  validate_placement_link(s,row.kind,data)
   if row.kind=='project':data={**original,**data}
   data['review_state']='approved';row.draft_json=json.dumps(data)
   row.published_json=json.dumps(data);row.status='published';row.updated_by=actor.id;row.updated_at=utc()
@@ -295,7 +311,7 @@ def canonical_people(s,section):
  for row in rows:
   d=json.loads(row.published_json or '{}')
   if row.status!='published' or not d.get(section):continue
-  result.append({'id':row.id,'name':d.get('name',''),'position':d.get('position',''),'degree':d.get('degree',''),'display_order':d.get('display_order',0),'published':True,'profile_url':'/people/'+row.slug,'photo_url':'/community-media/'+row.id+'/'+d['image'] if d.get('image') else d.get('photo_url','')})
+  result.append({'id':row.id,'username':d.get('username') or row.slug,'name':d.get('name',''),'position':d.get('position',''),'degree':d.get('degree',''),'display_order':d.get('display_order',0),'published':True,'profile_url':'/people/'+row.slug,'photo_url':'/community-media/'+row.id+'/'+d['image'] if d.get('image') else d.get('photo_url','')})
  return sort(result)
 
 

@@ -8,7 +8,7 @@ from sqlalchemy import select,or_,and_
 from sqlalchemy.exc import IntegrityError
 from PIL import Image,ImageOps,UnidentifiedImageError
 from .core import DB,ROOT,new_id,request_session,require_csrf,permitted,audit,aware
-from .models import SiteContent,User,Event,utc
+from .models import SiteContent,User,Event,PersonIdentity,utc
 from .cms import secure_url,record
 from . import storage
 from .richtext import clean_story,render_story
@@ -104,7 +104,11 @@ def clean(s,kind,d):
  return out
 
 def manageable(s,u,row):
- r=record(row);r['can_publish']=allowed(s,u,row,True);r['can_assign']=manager(s,u);return r
+ r=record(row)
+ if row.kind=='person':
+  ident=s.get(PersonIdentity,row.id);r['draft']['username']=ident.username if ident else row.slug
+  if manager(s,u):r['draft']['account_id']=ident.account_id if ident else ''
+ r['can_publish']=allowed(s,u,row,True);r['can_assign']=manager(s,u);return r
 @router.get('/api/admin/community')
 def entries(req:Request):
  with DB() as s:
@@ -122,9 +126,17 @@ def create(p:Entry,req:Request):
    d['owner_id']=u.id;d['editors']=[];d['homepage']=False
   row=SiteContent(id=new_id(),kind=p.kind,slug=p.slug,draft_json=json.dumps(d),status='draft',updated_by=u.id)
   if not allowed(s,u,row):raise HTTPException(403,'Permission denied')
-  s.add(row);audit(s,u.id,'community.create',row.id,{'kind':row.kind})
-  try:s.commit()
+  s.add(row)
+  try:s.flush()
   except IntegrityError:s.rollback();raise HTTPException(409,'That page address already exists')
+  from .person_identity import identity,team_ids
+  if row.kind=='person':
+   d.update({k:p.data[k] for k in ('username','account_id') if k in p.data});identity(s,row,d,manager(s,u))
+  if row.kind=='project':d['team_ids']=team_ids(s,u,p.data.get('team_ids',d.get('team',[])))
+  row.draft_json=json.dumps(d)
+  audit(s,u.id,'community.create',row.id,{'kind':row.kind})
+  try:s.commit()
+  except IntegrityError:s.rollback();raise HTTPException(409,'That page address, username or account connection already exists')
   return manageable(s,u,row)
 @router.put('/api/admin/community/{id}')
 def update(id:str,p:Entry,req:Request):
@@ -133,12 +145,20 @@ def update(id:str,p:Entry,req:Request):
   if not allowed(s,u,row):raise HTTPException(403,'Permission denied')
   if p.kind!=row.kind or p.slug!=row.slug:raise HTTPException(422,'Page address cannot change')
   old=json.loads(row.draft_json);d=clean(s,row.kind,p.data)
+  from .person_identity import identity,team_ids
+  if row.kind=='person':
+   identity_data={**d,**{k:p.data[k] for k in ('username','account_id') if k in p.data}}
+   identity(s,row,identity_data,manager(s,u));d['username']=identity_data['username']
+  if row.kind=='project':d['team_ids']=team_ids(s,u,p.data.get('team_ids',d.get('team',[])))
   snapshot=SiteContent(id=new_id(),kind='community_revision',slug=new_id(),draft_json=json.dumps({'parent':row.id,'data':old,'at':utc().isoformat()}),status='draft',updated_by=u.id);s.add(snapshot)
   if not manager(s,u):
    for key in ('owner_id','editors','division','event_slug','homepage','leadership','faculty','targets'):
     if key in old and d.get(key)!=old[key]:raise HTTPException(403,'Only a website manager can change assignment or placement')
   d['image']=old.get('image','');d['logo']=old.get('logo','');d['review_state']='draft';row.draft_json=json.dumps(d);row.updated_at=utc();row.updated_by=u.id
-  audit(s,u.id,'community.edit',id,{});s.commit();return manageable(s,u,row)
+  audit(s,u.id,'community.edit',id,{})
+  try:s.commit()
+  except IntegrityError:s.rollback();raise HTTPException(409,'That username or account connection already exists')
+  return manageable(s,u,row)
 @router.post('/api/admin/community/{id}/publish')
 def publish(id:str,req:Request):
  with DB() as s:
@@ -175,7 +195,9 @@ def remove(id:str,req:Request,permanent:bool=False,confirm_slug:str=""):
    from .people_controls import delete_profile_records
    audit(s,u.id,'community.profile_permanently_deleted',row.id,{'slug':row.slug});delete_profile_records(s,row,u.id);s.commit();return {'ok':True}
   if row.status!='draft':raise HTTPException(409,'Unpublish previously published entries instead')
-  audit(s,u.id,'community.delete',id,{});s.delete(row);s.commit();return {'ok':True}
+  audit(s,u.id,'community.delete',id,{})
+  from .people_controls import delete_profile_records
+  delete_profile_records(s,row,u.id);s.commit();return {'ok':True}
 @router.post('/api/admin/community/{id}/image')
 def upload(id:str,req:Request,file:UploadFile=File(...),slot:str='image'):
  if slot not in ('image','logo'):raise HTTPException(422,'Invalid image slot')
@@ -223,13 +245,13 @@ def image(id:str,name:str,req:Request,w:int=0):
   path=derived
  return FileResponse(path,media_type='image/webp',headers={'Cache-Control':'no-store'})
 def public_record(s,row,d):
- result={k:v for k,v in d.items() if k not in ('owner_id','editors','consent','image','logo','review_state','review_note')}
+ result={k:v for k,v in d.items() if k not in ('owner_id','editors','account_id','consent','image','logo','review_state','review_note')}
  if 'targets' in result:
   from .videos import public_target
   result['targets']=[t for t in result['targets'] if public_target(s,t)]
  result.update(id=row.id,slug=row.slug,kind=row.kind,page_url=('/people/'+row.slug if row.kind=='person' else '/projects/'+row.slug if row.kind=='project' else '/gallery'),image_url='/community-media/'+row.id+'/'+d['image'] if d.get('image') else d.get('image_url',d.get('photo_url','')))
  if d.get('logo'):result['logo_url']='/community-media/'+row.id+'/'+d['logo']
- if row.kind=='person':result['url']=result['page_url']
+ if row.kind=='person':result['url']=result['page_url'];result['username']=d.get('username') or row.slug
  if row.kind in ('person','project'):result['events']=[{'title':e.title,'slug':e.slug} for e in s.scalars(select(Event).where(Event.slug.in_(d.get('events',[])),or_(Event.status=='published',and_(Event.status=='archived',Event.published_at!=None)),Event.visibility=='public')).all()]
  return result
 @router.get('/api/community')
@@ -264,6 +286,7 @@ def person_page(slug:str):
  return render_person(rows[0])
 def render_person(d):
  body='<a href="/people">← All people</a><p>'+E(d.get('state') or 'active')+'</p><section class="profile">'+('<img class="portrait" src="'+E(d['image_url'])+'" alt="'+E(d['name'])+'">' if d['image_url'] else '')+'<div><p class="eyebrow">'+E(d.get('category','Community'))+'</p><h1>'+E(d['name'])+'</h1><p>'+E(d.get('position',''))+'</p><p>'+E(d.get('degree',''))+'</p><p>'+E(d.get('division',''))+'</p></div></section>'
+ body+='<p class="eyebrow">@'+E(d.get('username',d['slug']))+'</p>'
  body+='<p>'+E(d.get('summary',''))+'</p><p>'+E(d.get('department',''))+'</p>'+''.join('<span class="role-badge">'+E(x)+'</span> ' for x in d.get('roles',[]))
  for key,label in [('bio','About'),('skills','Skills & interests'),('projects','Projects'),('achievements','Achievements'),('experience','Experience')]:
   if render_story(d.get(key,'')):body+='<section class="text"><h2>'+label+'</h2><p>'+render_story(d[key])+'</p></section>'
@@ -272,7 +295,7 @@ def render_person(d):
  if d['events']:body+='<h2>Events</h2>'+''.join('<p><a href="/events#/event/'+E(x['slug'])+'">'+E(x['title'])+'</a></p>' for x in d['events'])
  gallery=public_entries(kind='gallery',target='person:'+d['slug'])
  if gallery:body+='<h2>Gallery</h2><div class="grid">'+''.join(card(x) for x in gallery)+'</div>'
- projects=[x for x in public_entries(kind='project') if d['slug'] in x.get('team',[])]
+ projects=[x for x in public_entries(kind='project') if d['id'] in x.get('team_ids',[]) or d['slug'] in x.get('team',[])]
  if projects:body+='<h2>Project contributions</h2><div class="grid">'+''.join(card(x) for x in projects)+'</div>'
  return page(d['name'],body)
 @router.get('/gallery',response_class=HTMLResponse)
@@ -297,8 +320,8 @@ def render_project(d):
  if d.get('image_url'):body+='<img style="width:100%;max-height:460px;object-fit:cover;border-radius:24px" src="'+E(d['image_url'])+'" alt="'+E(d['title'])+'">'
  for key,label in [('description','About'),('problem','Problem'),('solution','Solution'),('objectives','Objectives'),('features','Features'),('technologies','Technologies'),('contributors','Team'),('mentor','Faculty mentor'),('achievements','Achievements'),('milestones','Progress'),('opportunities','Join the project')]:
   if render_story(d.get(key,'')):body+='<section class="text"><h2>'+label+'</h2><div>'+render_story(d[key])+'</div></section>'
- people={p['slug']:p for p in public_entries(kind='person')}
- if d.get('team'):body+='<h2>Meet the team</h2>'+''.join('<p><a href="/people/'+E(t)+'">'+E(people[t]['name'])+'</a></p>' for t in d['team'] if t in people)
+ people=public_entries(kind='person');selected=[p for p in people if p['id'] in d.get('team_ids',[]) or p['slug'] in d.get('team',[])]
+ if selected:body+='<h2>Meet the team</h2>'+''.join('<p><a href="'+E(p['page_url'])+'">'+E(p['name'])+' · @'+E(p['username'])+'</a></p>' for p in selected)
  for key,label in [('github','GitHub'),('url','Live project')]:
   if d.get(key):body+='<p><a rel="noopener noreferrer" href="'+E(d[key])+'">'+label+' ↗</a></p>'
  if d.get('events'):body+='<h2>Related events</h2>'+''.join('<p><a href="/events#/event/'+E(x['slug'])+'">'+E(x['title'])+'</a></p>' for x in d['events'])
@@ -366,5 +389,14 @@ def import_people(req:Request):
    except HTTPException:photo=''
    data=clean(s,'person',{'name':d.get('name',''),'position':d.get('position',''),'degree':d.get('degree',''),'category':section,'photo_url':photo,'display_order':d.get('display_order',0),'leadership':section=='leadership','faculty':section=='faculty','state':'active'})
    if image:data['image']=image
-   row=SiteContent(id=new_id(),kind='person',slug=slug,status='draft',draft_json=json.dumps(data),updated_by=u.id);s.add(row);s.flush();imported+=1
+   row=SiteContent(id=new_id(),kind='person',slug=slug,status='draft',draft_json=json.dumps(data),updated_by=u.id);s.add(row);s.flush()
+   from .person_identity import identity
+   identity(s,row,data,True);row.draft_json=json.dumps(data);imported+=1
   audit(s,u.id,'people.import_drafts','people',{'count':imported});s.commit();return {'imported':imported}
+
+@router.get('/api/admin/people-directory')
+def people_directory(req:Request):
+ with DB() as s:
+  u=actor(req,s)
+  from .person_identity import directory
+  return directory(s,u)

@@ -20,6 +20,8 @@ async def lifecycle(app:FastAPI):
  # Bootstraps schema on a new installation. Apply migrations and test backups
  # before upgrading an existing production database.
  Base.metadata.create_all(engine)
+ from .person_identity import migrate_identities
+ migrate_identities()
  migrate_legacy_people()
  from .ticket_credentials import process_reissue_campaigns
  process_reissue_campaigns()
