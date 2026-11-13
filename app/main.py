@@ -52,6 +52,8 @@ from .expenses import router as expense_router
 app.include_router(expense_router)
 app.include_router(certificates_router)
 app.include_router(cms_router)
+from .stories import router as stories_router
+app.include_router(stories_router)
 from .community import router as community_router
 app.include_router(community_router)
 from .mail_admin import router as mail_admin_router
@@ -79,9 +81,14 @@ def home():
  source=source.replace('<a class="nav-top-link" href="#disciplines">Divisions</a>','<a class="nav-top-link" href="#disciplines">Divisions</a><a class="nav-top-link" href="/gallery">Gallery</a>')
  source=source.replace('<li><a href="#moments">Gallery <span aria-hidden="true">↗</span></a></li>','')
  source=source.replace('href="#moments">Gallery','href="/gallery">Gallery')
+ source=source.replace('<li><a href="#believe">Our beliefs', '<li><a href="/stories">Stories ↗</a></li><li><a href="/share-story">Share your story ↗</a></li><li><a href="#believe">Our beliefs')
  source=source.replace('<a class="text-link" href="#social">See the latest updates','<a class="text-link" href="/gallery">View full gallery')
  for asset in ('site.js','site.css'):
   source=source.replace('/site-assets/'+asset+'?v=20261107','/site-assets/'+asset+'?v='+version)
+ source=source.replace('</head>','<link rel="stylesheet" href="/site-assets/home-refinements.css?v='+version+'"></head>')
+ source=source.replace('</body>','<script src="/site-assets/home-refinements.js?v='+version+'"></script></body>')
+ import re
+ source=re.sub(r"button.addEventListener\('click',\(\)=>\{\n        pause\(8500\);[\s\S]*?\n      \}\);return button;","button.addEventListener('click',()=>{pause(8500);window.ICOpenProfile?.(person,options.faculty)});return button;",source,count=1)
  return HTMLResponse(source,headers={'Cache-Control':'no-store'})
 @app.get('/events',include_in_schema=False)
 def events():return FileResponse(ROOT/'static'/'events'/'index.html')

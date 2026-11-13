@@ -8,7 +8,7 @@ from .models import SiteContent,utc
 from .community import actor,allowed,manager
 from .cms import record,KINDS
 router=APIRouter()
-CONTENT=set(KINDS)|{'person','gallery','video'}
+CONTENT=set(KINDS)|{'person','gallery','video','story_submission'}
 def access(s,u,r,publish=False):
  if r.kind in ('person','project','gallery'):return allowed(s,u,r,publish)
  from .core import permitted

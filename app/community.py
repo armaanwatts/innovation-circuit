@@ -252,6 +252,9 @@ def public_record(s,row,d):
  result.update(id=row.id,slug=row.slug,kind=row.kind,page_url=('/people/'+row.slug if row.kind=='person' else '/projects/'+row.slug if row.kind=='project' else '/gallery'),image_url='/community-media/'+row.id+'/'+d['image'] if d.get('image') else d.get('image_url',d.get('photo_url','')))
  if d.get('logo'):result['logo_url']='/community-media/'+row.id+'/'+d['logo']
  if row.kind=='person':result['url']=result['page_url'];result['username']=d.get('username') or row.slug
+ if row.kind=='project':
+  from .richtext import story_plaintext
+  result['description_excerpt']=story_plaintext(d.get('description',''))[:220]
  if row.kind in ('person','project'):result['events']=[{'title':e.title,'slug':e.slug} for e in s.scalars(select(Event).where(Event.slug.in_(d.get('events',[])),or_(Event.status=='published',and_(Event.status=='archived',Event.published_at!=None)),Event.visibility=='public')).all()]
  return result
 @router.get('/api/community')
@@ -278,11 +281,23 @@ def card(d):
  return '<figure class="card"><a href="'+E(d['image_url'])+'" target="_blank" rel="noopener">'+photo+'</a><figcaption><h2>'+E(d['title'])+'</h2><p>'+render_story(d.get('caption',''))+'</p></figcaption></figure>'
 @router.get('/people',response_class=HTMLResponse)
 def people_page():
- rows=public_entries(kind='person');return page('People','<p class="eyebrow">OUR COMMUNITY</p><h1>The people behind<br>the ideas.</h1><p>Meet our members, faculty and collaborators.</p><div class="grid">'+''.join(card(x) for x in rows)+'</div>'+('' if rows else '<p>Profiles will appear here once published.</p>'))
+ rows=public_entries(kind='person')
+ from .cms import members_json,faculty_json
+ known={r['slug'] for r in rows}
+ for person in members_json()+faculty_json():
+  slug=person.get('slug')
+  if slug and slug not in known:
+   rows.append({**person,'kind':'person','slug':slug,'page_url':'/people/'+slug,'image_url':person.get('photo_url','')});known.add(slug)
+ return page('People','<p class="eyebrow">OUR COMMUNITY</p><h1>The people behind<br>the ideas.</h1><p>Meet our members, faculty and collaborators.</p><div class="grid">'+''.join(card(x) for x in rows)+'</div>'+('' if rows else '<p>Profiles will appear here once published.</p>'))
 @router.get('/people/{slug}',response_class=HTMLResponse)
 def person_page(slug:str):
  rows=[x for x in public_entries(kind='person') if x['slug']==slug]
- if not rows:raise HTTPException(404,'Profile not found')
+ if not rows:
+  from .cms import members_json,faculty_json
+  for person in members_json()+faculty_json():
+   if person.get('slug')==slug:
+    return render_person({**person,'id':person.get('id',''),'slug':slug,'image_url':person.get('photo_url',''),'events':[]})
+  raise HTTPException(404,'Profile not found')
  return render_person(rows[0])
 def render_person(d):
  body='<a href="/people">← All people</a><p>'+E(d.get('state') or 'active')+'</p><section class="profile">'+('<img class="portrait" src="'+E(d['image_url'])+'" alt="'+E(d['name'])+'">' if d['image_url'] else '')+'<div><p class="eyebrow">'+E(d.get('category','Community'))+'</p><h1>'+E(d['name'])+'</h1><p>'+E(d.get('position',''))+'</p><p>'+E(d.get('degree',''))+'</p><p>'+E(d.get('division',''))+'</p></div></section>'

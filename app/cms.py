@@ -67,7 +67,7 @@ def cleaned(kind,data):
   if output['key'] not in SETTINGS:raise HTTPException(422,'Unrecognised setting')
   if output['key'].endswith('_url') and not (output['key']=='hero_cta_url' and re.fullmatch(r'(?:/(?!/)[A-Za-z0-9/_?=&.#-]*|#[a-zA-Z][a-zA-Z0-9-]*)',output['value'])):output['value']=secure_url(output['value'])
  if kind=='settings' and output['key']=='homepage_sections':
-  allowed_sections={'about','members','faculty','projects','events','social','contact','community-highlights','disciplines','join','believe','moments'}
+  allowed_sections={'about','members','faculty','projects','events','social','contact','community-highlights','disciplines','join','believe','moments','stories'}
   if any(x.strip() not in allowed_sections for x in output['value'].split(',') if x.strip()):raise HTTPException(422,'Unknown homepage section')
  if kind=='social':
   if output['platform'] not in {'instagram','linkedin'}:raise HTTPException(422,'Choose Instagram or LinkedIn')
@@ -132,7 +132,7 @@ def members_json():
   result=sort(public_items(s,'leadership')) if existing else fallback_people('leadership')
   return [{'id':x.get('id',str(i)),'name':x.get('name',''),'position':x.get('position',''),
            'degree':x.get('degree',''),'photo_url':x.get('photo_url',''),'display_order':x.get('display_order',i),
-           'profile_url':x.get('profile_url',''),'username':x.get('username',''),'published':True} for i,x in enumerate(result)]
+           'slug':x.get('slug') or re.sub('[^a-z0-9]+','-',x.get('name','').lower()).strip('-'),'profile_url':x.get('profile_url') or '/people/'+(x.get('slug') or re.sub('[^a-z0-9]+','-',x.get('name','').lower()).strip('-')),'username':x.get('username',''),'published':True} for i,x in enumerate(result)]
 
 @router.get('/data/faculty.json')
 def faculty_json():
@@ -143,7 +143,7 @@ def faculty_json():
   result=sort(public_items(s,'faculty')) if existing else fallback_people('faculty')
   return [{'id':x.get('id',str(i)),'name':x.get('name',''),'position':x.get('position',''),
            'degree':x.get('degree',''),'photo_url':x.get('photo_url',''),'display_order':x.get('display_order',i),
-           'profile_url':x.get('profile_url',''),'username':x.get('username',''),'published':True} for i,x in enumerate(result)]
+           'slug':x.get('slug') or re.sub('[^a-z0-9]+','-',x.get('name','').lower()).strip('-'),'profile_url':x.get('profile_url') or '/people/'+(x.get('slug') or re.sub('[^a-z0-9]+','-',x.get('name','').lower()).strip('-')),'username':x.get('username',''),'published':True} for i,x in enumerate(result)]
 
 @router.get('/data/social.json')
 def social_json():
@@ -195,6 +195,7 @@ def update_item(item_id:str,p:ContentIn,req:Request):
   from .person_identity import validate_placement_link
   validate_placement_link(s,p.kind,data)
   if row.kind=='project':data={**json.loads(row.draft_json or '{}'),**data}
+  if row.kind=='story' and json.loads(row.draft_json or '{}').get('author_name'):data['author_name']=json.loads(row.draft_json)['author_name']
   data['review_state']='draft'
   row.draft_json=json.dumps(data);row.updated_at=utc();row.updated_by=actor.id
   audit(s,actor.id,'website.draft_update',row.id,{'kind':p.kind,'slug':row.slug});s.commit();return record(row)
@@ -210,6 +211,7 @@ def publish_item(item_id:str,req:Request):
   from .person_identity import validate_placement_link
   validate_placement_link(s,row.kind,data)
   if row.kind=='project':data={**original,**data}
+  if row.kind=='story' and original.get('author_name'):data['author_name']=original['author_name']
   data['review_state']='approved';row.draft_json=json.dumps(data)
   row.published_json=json.dumps(data);row.status='published';row.updated_by=actor.id;row.updated_at=utc()
   audit(s,actor.id,'website.publish',row.id,{'kind':row.kind,'slug':row.slug});s.commit();return record(row)
@@ -335,6 +337,7 @@ def content_page(kind,slug):
   d=json.loads(r.published_json)
  body='<p class="eyebrow">'+E(kind)+'</p><h1>'+E(d['title'])+'</h1><p>'+E(d.get('summary',''))+'</p>'
  if d.get('image_url'):body+='<img class="portrait" src="'+E(d['image_url'])+'" alt="'+E(d['title'])+'">'
+ if kind=='story' and d.get('author_name'):body+='<p>By '+E(d['author_name'])+'</p>'
  body+='<section class="text">'+render_story(d.get('body',''))+'</section>'
  if kind=='division':
   rows=[x for x in public_entries() if (x.get('division')==slug or slug in x.get('divisions',[])) and x['kind'] in ('person','project')]
@@ -350,7 +353,7 @@ def announcement_directory():return content_directory('announcement','Announceme
 def content_directory(kind,title,prefix):
  from .community import page,E
  with DB() as s:rows=sort(public_items(s,kind))
- return page(title,'<h1>'+E(title)+'</h1><div class="grid">'+''.join('<a class="card" href="'+prefix+E(x['slug'])+'"><div><h2>'+E(x['title'])+'</h2><p>'+E(x.get('summary',''))+'</p></div></a>' for x in rows)+'</div>'+('' if rows else '<p>Content will appear once published.</p>'))
+ return page(title,'<h1>'+E(title)+'</h1>'+('<p><a href="/share-story">Share your story ↗</a></p>' if kind=='story' else '')+'<div class="grid">'+''.join('<a class="card" href="'+prefix+E(x['slug'])+'"><div><h2>'+E(x['title'])+'</h2><p>'+E(x.get('summary',''))+'</p></div></a>' for x in rows)+'</div>'+('' if rows else '<p>Content will appear once published.</p>'))
 
 @router.post('/api/admin/site/items/{item_id}/portrait')
 def replace_portrait(item_id:str,req:Request,file:UploadFile=File(...)):

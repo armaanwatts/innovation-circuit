@@ -19,7 +19,7 @@
     for(const p of (data.project||[]).filter(x=>x.homepage!==false)){
       const card=make('article','project-tile ic-managed-project');
       const top=make('div','project-top'),type=make('span','project-type',p.category||'STUDENT PROJECT');top.append(type,make('span','', '↗'));
-      const body=make('div','');body.append(make('span','project-state',p.status||'IN PROGRESS'),make('h3','',p.title||'Project'),make('p','',p.description||''));
+      const body=make('div','');body.append(make('span','project-state',p.status||'IN PROGRESS'),make('h3','',p.title||'Project'),make('p','',String(p.summary||p.description_excerpt||p.description||'').slice(0,220)));
       if(p.contributors)body.append(make('p','', 'Team: '+p.contributors));
       if(p.image_url){const image=make('img','project-cover-image');image.src=p.image_url;image.alt=p.title||'Project image';image.loading='lazy';card.append(top,image)}else card.append(top,make('div','project-emblem','✳'));
       if(p.slug){const link=make('a','', 'Explore project ↗');link.href='/projects/'+encodeURIComponent(p.slug);body.append(link)}
