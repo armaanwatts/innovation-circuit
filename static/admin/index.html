@@ -117,7 +117,7 @@ html,body{max-width:100%;overflow-x:clip}
 <meta name="ic-combined-update" content="20261107-cms-v1"><meta name="ic-mobile-build" content="IC-MOBILE-FIX-20261107-V2"><meta name="ic-role-roster-build" content="20261107-role-roster-v1">
 <link rel="stylesheet" href="/site-assets/editor.css?v=20261111-4">
 <link rel="stylesheet" href="/site-assets/finance.css?v=20261110">
-<link rel="stylesheet" href="/site-assets/dashboard-workspaces.css?v=20261113-2"><link rel="stylesheet" href="/site-assets/admin-consistency.css?v=20261113-1"><link rel="stylesheet" href="/site-assets/project-editor.css?v=20261113-1"><link rel="stylesheet" href="/site-assets/form-system.css?v=20261113-1"></head><body><div class="cosmos" aria-hidden="true"></div><div id="root"><div class="login-screen"><p role="status">Connecting to your secure workspace…</p></div></div><div id="toast" role="status" aria-live="polite"></div>
+<link rel="stylesheet" href="/site-assets/dashboard-workspaces.css?v=20261113-2"><link rel="stylesheet" href="/site-assets/admin-consistency.css?v=20261113-1"><link rel="stylesheet" href="/site-assets/project-editor.css?v=20261113-1"><link rel="stylesheet" href="/site-assets/form-system.css?v=20261113-records"></head><body><div class="cosmos" aria-hidden="true"></div><div id="root"><div class="login-screen"><p role="status">Connecting to your secure workspace…</p></div></div><div id="toast" role="status" aria-live="polite"></div>
 <script>
 'use strict';
 const $=s=>document.querySelector(s),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -192,7 +192,7 @@ function eventEditor(e){let data=e?{...e,...(e.pending_data||{})}:{};let ticketD
 
  $('#eventForm').onsubmit=async ev=>{ev.preventDefault();let x=Object.fromEntries(new FormData(ev.target));const parseLine=value=>(value||'').split('\n').map(z=>z.split('|').map(k=>k.trim())).filter(v=>v[0]);
  let tickets=parseLine(x.tickets).map(v=>({name:v[0],price:Number(v[1]||0),capacity:Number(v[2]||x.capacity),payment_method:v[3]==='gateway'?'gateway':'manual'}));
- const data={...x,capacity:Number(x.capacity),invitation_required:x.invitation_required==='true',agenda:parseLine(x.agenda),faqs:parseLine(x.faqs),tickets,start:x.start?eventLocalISO(x.start):'',end:x.end?eventLocalISO(x.end):''};
+ const data={...x,hosts:JSON.parse(x.hosts||'null'),speakers:JSON.parse(x.speakers||'null'),capacity:Number(x.capacity),invitation_required:x.invitation_required==='true',agenda:parseLine(x.agenda),faqs:parseLine(x.faqs),tickets,start:x.start?eventLocalISO(x.start):'',end:x.end?eventLocalISO(x.end):''};
  try{let saved=e?await put('/admin/events/'+encodeURIComponent(e.slug),data):await post('/admin/events',data);if(x.publish_now) saved=await post('/admin/events/'+encodeURIComponent(saved.slug)+'/publish',{});await refreshEvents();eventsPage();toast(x.publish_now?'Changes published. The public website now uses the approved schedule.':saved.pending_revision?'Revision saved for approval. The public schedule has NOT changed: choose Approve schedule / changes to publish it.':e?'Changes saved':'Draft created. Submit it for leadership approval.')}catch(err){toast(err.message,true)}}}
 function eventChooser(titleText,desc){return title('EVENT OPERATIONS / '+page.toUpperCase(),titleText,desc)+`<div class="panel" style="margin-bottom:15px"><div class="field"><label>Choose an event within your assigned scope</label>${chooseEvent()}</div></div>`}
 async function registrationsPage(){
@@ -556,14 +556,14 @@ function siteEditor(item){
 }
 
 theme();document.addEventListener('DOMContentLoaded',()=>{document.getElementById('root').innerHTML='<div class="login-screen"><p role="status">Connecting to your secure workspace…</p></div>';api('/admin/me').then(x=>bootstrap(x)).catch(()=>loginScreen())},{once:true});
-</script><script defer src="/site-assets/community-admin.js?v=20261113-3"></script>
-<script defer src="/site-assets/editor-tools.js?v=20261111-4"></script>
+</script><script defer src="/site-assets/community-admin.js?v=20261113-records"></script>
+<script defer src="/site-assets/editor-tools.js?v=20261113-records"></script>
 <script defer src="/site-assets/media-tools.js?v=20261113-forms"></script>
 <script defer src="/site-assets/people-mentions.js?v=20261113-2"></script><script defer src="/site-assets/project-tools.js?v=20261113-4"></script>
 <script defer src="/site-assets/video-player.js"></script><script defer src="/site-assets/video-admin.js?v=20261113-3"></script><script defer src="/site-assets/account-recovery.js"></script>
 <script defer src="/site-assets/image-crop.js"></script>
 <script defer src="/site-assets/review-tools.js?v=20261113-forms"></script>
-<script defer src="/site-assets/form-progress.js?v=20261113-1"></script>
+<script defer src="/site-assets/form-progress.js?v=20261113-records"></script>
 <script defer src="/site-assets/mail-ui.js"></script>
 <script defer src="/site-assets/navigation-guard.js"></script>
 <script defer src="/site-assets/finance-tools.js?v=20261113-forms"></script>
@@ -572,4 +572,4 @@ theme();document.addEventListener('DOMContentLoaded',()=>{document.getElementByI
 <script defer src="/site-assets/people-controls.js?v=20261113-forms"></script>
 <script defer src="/site-assets/role-tools.js?v=20261112-1"></script>
 <script defer src="/site-assets/dashboard-workspaces.js?v=20261113-2"></script>
-<script defer src="/site-assets/form-system.js?v=20261113-1"></script></body></html>
+<script defer src="/site-assets/form-system.js?v=20261113-records"></script><script defer src="/site-assets/profile-records.js?v=20261113-1"></script><script defer src="/site-assets/event-participants.js?v=20261113-1"></script></body></html>

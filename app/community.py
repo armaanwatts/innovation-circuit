@@ -67,6 +67,9 @@ def clean(s,kind,d):
   values=d.get(collection,[])
   if not isinstance(values,list) or len(values)>20 or any(not isinstance(x,str) or len(x)>160 for x in values):raise HTTPException(422,'Invalid '+collection)
   out[collection]=values
+ if kind=='person':
+  from .profile_records import clean_records
+  out.update(clean_records(s,d))
  if kind=='person' and out.get('state') not in ('','active','former'):raise HTTPException(422,'Profile state must be active or former')
  if kind=='gallery':
   targets=d.get('targets',[])
@@ -161,7 +164,7 @@ def update(id:str,p:Entry,req:Request):
    for key in ('owner_id','editors','division','event_slug','homepage','leadership','faculty','targets'):
     if key in old and d.get(key)!=old[key]:raise HTTPException(403,'Only a website manager can change assignment or placement')
   if row.kind=='project':d['project_images']=old.get('project_images',[])
-  d['image']=old.get('image','');d['logo']=old.get('logo','');d['review_state']='draft';row.draft_json=json.dumps(d);row.updated_at=utc();row.updated_by=u.id
+  d['achievement_images']=old.get('achievement_images',{});d['image']=old.get('image','');d['logo']=old.get('logo','');d['review_state']='draft';row.draft_json=json.dumps(d);row.updated_at=utc();row.updated_by=u.id
   audit(s,u.id,'community.edit',id,{})
   try:s.commit()
   except IntegrityError:s.rollback();raise HTTPException(409,'That username or account connection already exists')
@@ -209,10 +212,12 @@ def remove(id:str,req:Request,permanent:bool=False,confirm_slug:str=""):
   delete_profile_records(s,row,u.id);s.commit();return {'ok':True}
 @router.post('/api/admin/community/{id}/image')
 def upload(id:str,req:Request,file:UploadFile=File(...),slot:str='image'):
- if slot not in ('image','logo'):raise HTTPException(422,'Invalid image slot')
+ achievement=slot.removeprefix('achievement:') if slot.startswith('achievement:') else ''
+ if slot not in ('image','logo') and not re.fullmatch('[a-zA-Z0-9-]{1,64}',achievement):raise HTTPException(422,'Invalid image slot')
  with DB() as s:
   u=actor(req,s);row=getrow(s,id)
   if not allowed(s,u,row):raise HTTPException(403,'Permission denied')
+  if achievement and (row.kind!='person' or achievement not in {a['id'] for a in json.loads(row.draft_json).get('achievement_entries',[])}):raise HTTPException(422,'Save the achievement before uploading evidence')
  raw=file.file.read(6*1024*1024+1)
  if len(raw)>6*1024*1024:raise HTTPException(413,'Maximum image size is 6 MB')
  try:
@@ -225,7 +230,12 @@ def upload(id:str,req:Request,file:UploadFile=File(...),slot:str='image'):
  with DB() as s:
   u=actor(req,s);row=getrow(s,id)
   if not allowed(s,u,row):raise HTTPException(403,'Permission denied')
-  d=json.loads(row.draft_json);d['image' if slot=='image' else 'logo']=name;d['review_state']='draft';row.draft_json=json.dumps(d);row.updated_at=utc();audit(s,u.id,'community.image',id,{});s.commit();return manageable(s,u,row)
+  d=json.loads(row.draft_json)
+  if achievement:
+   if row.kind!='person' or achievement not in {a['id'] for a in d.get('achievement_entries',[])}:raise HTTPException(422,'Achievement no longer exists')
+   d.setdefault('achievement_images',{})[achievement]=name
+  else:d['image' if slot=='image' else 'logo']=name
+  d['review_state']='draft';row.draft_json=json.dumps(d);row.updated_at=utc();audit(s,u.id,'community.image',id,{});s.commit();return manageable(s,u,row)
 
 def visible(s,row,d):
  if row.status!='published':return False
@@ -243,9 +253,10 @@ def image(id:str,name:str,req:Request,w:int=0):
  with DB() as s:
   row=getrow(s,id);pub=json.loads(row.published_json or '{}');u,t=request_session(req,s)
   from .project_media import names
-  public=visible(s,row,pub) and pub.get('consent') and name in ({pub.get('image'),pub.get('logo')} | names(pub))
+  from .profile_records import media_names
+  public=visible(s,row,pub) and pub.get('consent') and name in (set(media_names(pub)) | names(pub))
   draft=json.loads(row.draft_json)
-  if not public and not (u and (allowed(s,u,row) or allowed(s,u,row,True)) and name in ({draft.get('image'),draft.get('logo')} | names(draft))):raise HTTPException(404)
+  if not public and not (u and (allowed(s,u,row) or allowed(s,u,row,True)) and name in (set(media_names(draft)) | names(draft))):raise HTTPException(404)
  path=storage.local_path(ROOT/'data'/'community'/name)
  if not path.is_file():raise HTTPException(404)
  if w:
@@ -256,13 +267,16 @@ def image(id:str,name:str,req:Request,w:int=0):
   path=derived
  return FileResponse(path,media_type='image/webp',headers={'Cache-Control':'no-store'})
 def public_record(s,row,d):
- result={k:v for k,v in d.items() if k not in ('owner_id','editors','account_id','consent','image','logo','review_state','review_note','project_images','team_credits')}
+ result={k:v for k,v in d.items() if k not in ('owner_id','editors','account_id','consent','image','logo','review_state','review_note','project_images','team_credits','achievement_images')}
  if 'targets' in result:
   from .videos import public_target
   result['targets']=[t for t in result['targets'] if public_target(s,t)]
  result.update(id=row.id,slug=row.slug,kind=row.kind,page_url=('/people/'+row.slug if row.kind=='person' else '/projects/'+row.slug if row.kind=='project' else '/gallery'),image_url='/community-media/'+row.id+'/'+d['image'] if d.get('image') else d.get('image_url',d.get('photo_url','')))
  if d.get('logo'):result['logo_url']='/community-media/'+row.id+'/'+d['logo']
- if row.kind=='person':result['url']=result['page_url'];result['username']=d.get('username') or row.slug
+ if row.kind=='person':
+  from .profile_records import public_records
+  result=public_records(s,result);result['url']=result['page_url'];result['username']=d.get('username') or row.slug
+  result['achievement_entries']=[{**a,'image_url':'/community-media/'+row.id+'/'+d['achievement_images'][a['id']] if d.get('achievement_images',{}).get(a['id']) else ''} for a in result.get('achievement_entries',[])]
  if row.kind=='project':
   from .richtext import story_plaintext
   result['description_excerpt']=story_plaintext(d.get('description',''))[:220]
@@ -288,7 +302,7 @@ def public_entries(kind:str='',event:str='',homepage:bool=False,target:str=''):
 
 E=lambda x:html.escape(str(x),quote=True)
 def page(title,body):
- return HTMLResponse('''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'''+E(title)+''' · Innovation Circuit</title><link rel="stylesheet" href="/site-assets/community.css?v=20261113-forms"></head><body><header><a class="brand" href="/">IC / Innovation Circuit</a><nav><a href="/projects">Projects</a><a href="/people">People</a><a href="/gallery">Gallery</a><a href="/divisions">Divisions</a><a href="/stories">Stories</a><a href="/events">Events</a></nav></header><main>'''+body+'''</main><footer>Innovation Circuit · University of York Mumbai</footer><script src="/site-assets/video-player.js"></script></body></html>''',headers={'Cache-Control':'no-store'})
+ return HTMLResponse('''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'''+E(title)+''' · Innovation Circuit</title><link rel="stylesheet" href="/site-assets/community.css?v=20261113-forms"></head><body><header><a class="brand" href="/">IC / Innovation Circuit</a><nav><a href="/projects">Projects</a><a href="/people">People</a><a href="/gallery">Gallery</a><a href="/divisions">Divisions</a><a href="/stories">Stories</a><a href="/events">Events</a></nav></header><main>'''+body+'''</main><footer>Innovation Circuit · University of York Mumbai</footer><script src="/site-assets/video-player.js"></script><script defer src="/site-assets/profile-evidence.js?v=20261113-1"></script></body></html>''',headers={'Cache-Control':'no-store'})
 def card(d):
  photo='<img loading="lazy" '+('srcset="'+E(d['image_url'])+'?w=360 360w, '+E(d['image_url'])+'?w=720 720w, '+E(d['image_url'])+'?w=1440 1440w" sizes="(max-width:620px) 100vw, 33vw" ' if d['image_url'].startswith('/community-media/') else '')+'src="'+E(d['image_url'])+'" alt="'+E(d.get('alt') or d.get('name',''))+'">' if d.get('image_url') else '<div class="initial">'+E(d.get('name','IC')[:1])+'</div>'
  if d['kind'] in ('person','project'):return '<a class="card" href="'+E(d.get('page_url',d.get('url',''))) +'">'+photo+'<div><h2>'+E(d.get('name',d.get('title','')))+'</h2><p>'+E(d.get('position',''))+'</p><small>'+E(d.get('division',''))+'</small></div></a>'
@@ -317,14 +331,17 @@ def render_person(d):
  body='<a href="/people">← All people</a><p>'+E(d.get('state') or 'active')+'</p><section class="profile">'+('<img class="portrait" src="'+E(d['image_url'])+'" alt="'+E(d['name'])+'">' if d['image_url'] else '')+'<div><p class="eyebrow">'+E(d.get('category','Community'))+'</p><h1>'+E(d['name'])+'</h1><p>'+E(d.get('position',''))+'</p><p>'+E(d.get('degree',''))+'</p><p>'+E(d.get('division',''))+'</p></div></section>'
  body+='<p class="eyebrow">@'+E(d.get('username',d['slug']))+'</p>'
  body+='<p>'+E(d.get('summary',''))+'</p><p>'+E(d.get('department',''))+'</p>'+''.join('<span class="role-badge">'+E(x)+'</span> ' for x in d.get('roles',[]))
- for key,label in [('bio','About'),('skills','Skills & interests'),('projects','Projects'),('achievements','Achievements'),('experience','Experience')]:
+ from .profile_records import render_records
+ public_projects=public_entries(kind='project')
+ for key,label in [('bio','About'),('skills','Skills & interests'),('projects','Project notes' if d.get('project_entries') else 'Projects'),('achievements','Achievement notes' if d.get('achievement_entries') else 'Achievements'),('experience','Experience')]:
+  if key=='projects':body+=render_records(d,public_projects)
   if render_story(d.get(key,'')):body+='<section class="text"><h2>'+label+'</h2><div class="profile-prose">'+render_story(d[key])+'</div></section>'
  body+='<div class="links">'+''.join('<a rel="noopener noreferrer" href="'+E(d[k])+'">'+label+' ↗</a>' for k,label in [('linkedin','LinkedIn'),('portfolio','Portfolio'),('github','GitHub')] if d.get(k))+('</div>')
  if d.get('public_email'):body+='<p><a href="mailto:'+E(d['public_email'])+'">'+E(d['public_email'])+'</a></p>'
  if d['events']:body+='<h2>Events</h2>'+''.join('<p><a href="/events#/event/'+E(x['slug'])+'">'+E(x['title'])+'</a></p>' for x in d['events'])
  gallery=public_entries(kind='gallery',target='person:'+d['slug'])
  if gallery:body+='<h2>Gallery</h2><div class="grid">'+''.join(card(x) for x in gallery)+'</div>'
- projects=[x for x in public_entries(kind='project') if d['id'] in x.get('team_ids',[]) or d['slug'] in x.get('team',[])]
+ projects=[x for x in public_projects if (d['id'] in x.get('team_ids',[]) or d['slug'] in x.get('team',[])) and x['id'] not in {a['project_id'] for a in d.get('project_entries',[])}]
  if projects:body+='<section class="profile-projects"><h2>Project contributions</h2><div class="profile-project-list">'+''.join('<a class="profile-project-card" href="'+E(x['page_url'])+'">'+('<img loading="lazy" src="'+E(x['image_url'])+'" alt="'+E(x['title'])+'">' if x.get('image_url') else '<span class="profile-project-initial" aria-hidden="true">✳</span>')+'<div><small>'+E(x.get('status','Project'))+'</small><h3>'+E(x['title'])+'</h3><p>'+E(x.get('summary') or x.get('description_excerpt',''))+'</p><span>Explore project ↗</span></div></a>' for x in projects)+'</div></section>'
  return page(d['name'],body)
 @router.get('/gallery',response_class=HTMLResponse)
@@ -437,3 +454,13 @@ def gallery_portrait(slug:str):
 
 # Register project media operations on the shared, permission-protected router.
 from . import project_media
+
+@router.get('/api/admin/profile-projects')
+def profile_projects(req:Request):
+ with DB() as s:
+  u=actor(req,s);items=[]
+  for r in s.scalars(select(SiteContent).where(SiteContent.kind=='project')).all():
+   public=r.status=='published' and json.loads(r.published_json or '{}').get('consent')
+   if public or allowed(s,u,r) or allowed(s,u,r,True):
+    d=json.loads(r.published_json if public else r.draft_json);items.append({'id':r.id,'slug':r.slug,'title':d.get('title',r.slug),'published':bool(public)})
+  return items

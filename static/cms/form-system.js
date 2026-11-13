@@ -4,7 +4,7 @@
  const settings={
   communityForm:form=>form.elements.namedItem('name')?[
    ['Details',['slug','name','username','position','degree','category','division','roles','department','state','summary']],
-   ['Biography',['bio','skills','projects','achievements','experience']],
+   ['Biography',['bio','skills','projects','achievements','experience','project_entries','achievement_entries']],
    ['Links & portrait',['github','linkedin','portfolio','public_email','events','photo']],
    ['Publishing',['account_id','owner_id','editors','leadership','faculty','homepage','consent','display_order']]
   ]:[['Photo',['slug','title','caption','alt','photo']],['Placement',['event_slug','targets','homepage']],['Publishing',['consent','display_order']]],
@@ -39,10 +39,10 @@
   for(const button of form.querySelectorAll('button:not([type])'))button.type='submit';
   for(const input of form.querySelectorAll('input,select,textarea')){
    if(!input.id)input.id='ic-control-'+(++counter);
-   const label=input.closest('label')||form.querySelector('label[for="'+input.id+'"]')||input.closest('.field')?.querySelector('label');if(label&&!label.contains(input))label.htmlFor=input.id;
+   const label=input.closest('label')||form.querySelector('label[for="'+input.id+'"]')||input.closest('.field')?.querySelector('label');if(label&&!label.contains(input))label.htmlFor=input.id;if(label&&input.tagName==='SELECT'&&!input.hasAttribute('aria-label'))input.setAttribute('aria-label',label.firstChild?.textContent?.trim()||input.name);
    if(label){label.classList.add('ic-form-label');if(input.matches('[type=checkbox],[type=radio]'))label.classList.add('ic-choice');if(input.type==='file')label.classList.add('ic-upload-field')}
    if(input.matches('input[type=checkbox][name=consent],input[type=checkbox][name=consent_confirmed]')&&typeof auth!=='undefined'&&auth?.is_superadmin){input.checked=true;if(label){label.hidden=true;label.dataset.automaticApproval='true'}}
-   if(input.type==='file'&&input.accept.includes('image/')&&!input.dataset.formPreview&&form.id!=='projectPageForm'){
+   if(input.type==='file'&&input.accept.includes('image/')&&!input.dataset.formPreview&&!input.hasAttribute('data-photo')&&form.id!=='projectPageForm'){
     input.dataset.formPreview='true';let urls=[];input.addEventListener('change',()=>{urls.forEach(URL.revokeObjectURL);urls=[];let preview=input.parentElement.querySelector('.ic-upload-previews');if(!preview){preview=document.createElement('div');preview.className='ic-upload-previews';input.parentElement.append(preview)}preview.replaceChildren();for(const file of [...input.files].slice(0,6)){if(!file.type.startsWith('image/'))continue;const img=document.createElement('img'),url=URL.createObjectURL(file);urls.push(url);img.src=url;img.alt=file.name+' — selected image preview';preview.append(img)}})
    }
   }
