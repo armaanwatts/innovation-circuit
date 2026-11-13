@@ -66,15 +66,15 @@
  section.querySelector('.moments-grid')?.replaceWith(grid);if(!grid.isConnected)section.append(grid);
  const note=document.createElement('div');note.className='ic-gallery-empty';note.setAttribute('role','status');note.textContent='Loading the gallery…';grid.append(note);
  try{
-  const response=await fetch('/api/community?kind=gallery',{cache:'no-store'});if(!response.ok)throw Error('Gallery unavailable');const all=await response.json();
-  const featured=all.filter(x=>x.homepage||x.targets?.includes('home'));const photos=(featured.length?featured:all).filter(x=>x.image_url).slice(0,6);grid.replaceChildren();
+  const response=await fetch('/api/gallery',{cache:'no-store'});if(!response.ok)throw Error('Gallery unavailable');const all=await response.json();
+  const featured=all.filter(x=>x.homepage||x.targets?.includes('home'));const photos=(featured.length?featured:all).slice(0,6);grid.replaceChildren();
   if(!photos.length){note.textContent='Our gallery is getting started. Photos from sessions, projects and society life will appear here.';grid.append(note);return}
   for(const d of photos){
    const figure=document.createElement('figure'),link=document.createElement('a'),image=document.createElement('img'),caption=document.createElement('figcaption');
-   link.href='/gallery'+(d.event_slug?'?event='+encodeURIComponent(d.event_slug):'');link.setAttribute('aria-label','View gallery: '+(d.title||'Society photo'));
-   image.src=d.image_url;image.alt=d.alt||d.title||'Innovation Circuit gallery photo';image.loading='lazy';image.decoding='async';image.width=720;image.height=480;
-   if(d.image_url.startsWith('/community-media/')){image.srcset=d.image_url+'?w=360 360w, '+d.image_url+'?w=720 720w, '+d.image_url+'?w=1440 1440w';image.sizes='(max-width:620px) 100vw, 33vw'}
-   caption.textContent=d.title||'';link.append(image);figure.append(link,caption);grid.append(figure);
+   link.href=d.page_url||'/gallery'+(d.event_slug?'?event='+encodeURIComponent(d.event_slug):'');link.setAttribute('aria-label','View gallery: '+(d.title||'Society photo'));
+   if(d.image_url)image.src=d.image_url;image.alt=d.alt||d.title||'Innovation Circuit gallery photo';image.loading='lazy';image.decoding='async';image.width=720;image.height=480;
+   if(d.image_url?.startsWith('/community-media/')){image.srcset=d.image_url+'?w=360 360w, '+d.image_url+'?w=720 720w, '+d.image_url+'?w=1440 1440w';image.sizes='(max-width:620px) 100vw, 33vw'}
+   caption.textContent=(d.title||'')+(d.source?' · '+d.source:'');if(d.image_url)link.append(image);else{const preview=document.createElement('span');preview.className='ic-gallery-event-preview';preview.textContent='✳ '+(d.title||'Event');link.append(preview)}figure.append(link,caption);grid.append(figure);
   }
  }catch{note.textContent='The gallery is temporarily unavailable. Open the full gallery to try again.';grid.replaceChildren(note)}
 })();

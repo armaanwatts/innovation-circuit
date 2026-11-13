@@ -315,11 +315,12 @@ def render_person(d):
  return page(d['name'],body)
 @router.get('/gallery',response_class=HTMLResponse)
 def gallery_page(event:str=''):
- rows=public_entries(kind='gallery',event=event);title='Event gallery' if event else 'Gallery'
- filters={x.get('event_slug') for x in public_entries(kind='gallery') if x.get('event_slug')} | {t.split(':',1)[1] for x in public_entries(kind='gallery') for t in x.get('targets',[]) if t.startswith('event:')}
- with DB() as s:events=s.scalars(select(Event).where(Event.slug.in_(filters))).all() if filters else []
+ from .gallery_feed import feed,tile
+ rows=feed(event);title='Event gallery' if event else 'Gallery'
+ filters={x.get('event_slug') for x in rows if x.get('event_slug')}
+ with DB() as s:events=s.scalars(select(Event).where(Event.slug.in_(filters),Event.visibility=='public')).all() if filters else []
  links='<a href="/gallery">All photos</a> '+''.join('<a href="/gallery?event='+E(e.slug)+'">'+E(e.title)+'</a> ' for e in events)
- return page(title,'<p class="eyebrow">LIFE AT INNOVATION CIRCUIT</p><h1>'+title+'</h1><nav class="links">'+links+'</nav><div class="grid">'+''.join(card(x) for x in rows)+'</div>'+('' if rows else '<p>No published photos yet.</p>'))
+ return page(title,'<p class="eyebrow">LIFE AT INNOVATION CIRCUIT</p><h1>'+title+'</h1><nav class="links">'+links+'</nav><div class="grid">'+''.join(tile(x) for x in rows)+'</div>'+('' if rows else '<p>Explore our <a href="/people">people</a> and <a href="/events">events</a>.</p>'))
 
 @router.get('/projects',response_class=HTMLResponse)
 def projects_page():
@@ -415,3 +416,13 @@ def people_directory(req:Request):
   u=actor(req,s)
   from .person_identity import directory
   return directory(s,u)
+
+@router.get('/api/gallery')
+def gallery_feed(event:str=''):
+ from .gallery_feed import feed
+ return feed(event)
+@router.get('/gallery-source/people/{slug}')
+def gallery_portrait(slug:str):
+ from .gallery_feed import portrait
+ return portrait(slug)
+
