@@ -132,7 +132,10 @@ def create(p:Entry,req:Request):
   from .person_identity import identity,team_ids
   if row.kind=='person':
    d.update({k:p.data[k] for k in ('username','account_id') if k in p.data});identity(s,row,d,manager(s,u))
-  if row.kind=='project':d['team_ids']=team_ids(s,u,p.data.get('team_ids',d.get('team',[])))
+  if row.kind=='project':
+   d['team_ids']=team_ids(s,u,p.data.get('team_ids',d.get('team',[])))
+   from .project_pages import credits
+   d['team_credits']=credits(s,d['team_ids'])
   row.draft_json=json.dumps(d)
   audit(s,u.id,'community.create',row.id,{'kind':row.kind})
   try:s.commit()
@@ -149,11 +152,15 @@ def update(id:str,p:Entry,req:Request):
   if row.kind=='person':
    identity_data={**d,**{k:p.data[k] for k in ('username','account_id') if k in p.data}}
    identity(s,row,identity_data,manager(s,u));d['username']=identity_data['username']
-  if row.kind=='project':d['team_ids']=team_ids(s,u,p.data.get('team_ids',d.get('team',[])))
+  if row.kind=='project':
+   d['team_ids']=team_ids(s,u,p.data.get('team_ids',d.get('team',[])))
+   from .project_pages import credits
+   d['team_credits']=credits(s,d['team_ids'])
   snapshot=SiteContent(id=new_id(),kind='community_revision',slug=new_id(),draft_json=json.dumps({'parent':row.id,'data':old,'at':utc().isoformat()}),status='draft',updated_by=u.id);s.add(snapshot)
   if not manager(s,u):
    for key in ('owner_id','editors','division','event_slug','homepage','leadership','faculty','targets'):
     if key in old and d.get(key)!=old[key]:raise HTTPException(403,'Only a website manager can change assignment or placement')
+  if row.kind=='project':d['project_images']=old.get('project_images',[])
   d['image']=old.get('image','');d['logo']=old.get('logo','');d['review_state']='draft';row.draft_json=json.dumps(d);row.updated_at=utc();row.updated_by=u.id
   audit(s,u.id,'community.edit',id,{})
   try:s.commit()
@@ -233,8 +240,10 @@ def image(id:str,name:str,req:Request,w:int=0):
  if not re.fullmatch(r'[a-f0-9]{32}\.webp',name):raise HTTPException(404)
  with DB() as s:
   row=getrow(s,id);pub=json.loads(row.published_json or '{}');u,t=request_session(req,s)
-  public=visible(s,row,pub) and name in (pub.get('image'),pub.get('logo'))
-  if not public and not (u and (allowed(s,u,row) or allowed(s,u,row,True)) and name in (json.loads(row.draft_json).get('image'),json.loads(row.draft_json).get('logo'))):raise HTTPException(404)
+  from .project_media import names
+  public=visible(s,row,pub) and pub.get('consent') and name in ({pub.get('image'),pub.get('logo')} | names(pub))
+  draft=json.loads(row.draft_json)
+  if not public and not (u and (allowed(s,u,row) or allowed(s,u,row,True)) and name in ({draft.get('image'),draft.get('logo')} | names(draft))):raise HTTPException(404)
  path=storage.local_path(ROOT/'data'/'community'/name)
  if not path.is_file():raise HTTPException(404)
  if w:
@@ -245,7 +254,7 @@ def image(id:str,name:str,req:Request,w:int=0):
   path=derived
  return FileResponse(path,media_type='image/webp',headers={'Cache-Control':'no-store'})
 def public_record(s,row,d):
- result={k:v for k,v in d.items() if k not in ('owner_id','editors','account_id','consent','image','logo','review_state','review_note')}
+ result={k:v for k,v in d.items() if k not in ('owner_id','editors','account_id','consent','image','logo','review_state','review_note','project_images','team_credits')}
  if 'targets' in result:
   from .videos import public_target
   result['targets']=[t for t in result['targets'] if public_target(s,t)]
@@ -255,6 +264,9 @@ def public_record(s,row,d):
  if row.kind=='project':
   from .richtext import story_plaintext
   result['description_excerpt']=story_plaintext(d.get('description',''))[:220]
+  from .project_pages import public_team
+  result['team_members']=public_team(s,d)
+  result['project_gallery']=[{k:x.get(k,'') for k in ('id','alt','caption')} | {'image_url':'/community-media/'+row.id+'/'+x['file']} for x in d.get('project_images',[])]
  if row.kind in ('person','project'):result['events']=[{'title':e.title,'slug':e.slug} for e in s.scalars(select(Event).where(Event.slug.in_(d.get('events',[])),or_(Event.status=='published',and_(Event.status=='archived',Event.published_at!=None)),Event.visibility=='public')).all()]
  return result
 @router.get('/api/community')
@@ -314,13 +326,17 @@ def render_person(d):
  if projects:body+='<h2>Project contributions</h2><div class="grid">'+''.join(card(x) for x in projects)+'</div>'
  return page(d['name'],body)
 @router.get('/gallery',response_class=HTMLResponse)
-def gallery_page(event:str=''):
+def gallery_page(event:str='',category:str=''):
  from .gallery_feed import feed,tile
- rows=feed(event);title='Event gallery' if event else 'Gallery'
- filters={x.get('event_slug') for x in rows if x.get('event_slug')}
- with DB() as s:events=s.scalars(select(Event).where(Event.slug.in_(filters),Event.visibility=='public')).all() if filters else []
- links='<a href="/gallery">All photos</a> '+''.join('<a href="/gallery?event='+E(e.slug)+'">'+E(e.title)+'</a> ' for e in events)
- return page(title,'<p class="eyebrow">LIFE AT INNOVATION CIRCUIT</p><h1>'+title+'</h1><nav class="links">'+links+'</nav><div class="grid">'+''.join(tile(x) for x in rows)+'</div>'+('' if rows else '<p>Explore our <a href="/people">people</a> and <a href="/events">events</a>.</p>'))
+ rows=feed(event,category)
+ categories=[('','All'),('leadership','Leadership'),('faculty','Faculty'),('events','Events'),('projects','Projects'),('photos','Photos')]
+ links=''.join('<a '+('aria-current="page" ' if (category or '')==key else '')+'href="/gallery'+('?category='+key if key else '')+'">'+label+'</a>' for key,label in categories)
+ with DB() as s:events=s.scalars(select(Event).where(Event.visibility=='public',Event.published_at!=None,Event.status.in_(('published','archived'))).order_by(Event.start.desc())).all()
+ options='<option value="">All events</option>'+''.join('<option value="'+E(e.slug)+'"'+(' selected' if e.slug==event else '')+'>'+E(e.title)+'</option>' for e in events)
+ selector='<form class="gallery-event-filter" method="get" action="/gallery"><input type="hidden" name="category" value="events"><label>Filter by event<select name="event">'+options+'</select></label><button type="submit">Apply</button></form>' if category in ('','all','events') else ''
+ body='<div class="gallery-shell"><p class="eyebrow">LIFE AT INNOVATION CIRCUIT</p><h1>Inside the Circuit.</h1><p class="gallery-intro">The people, projects and experiences that make our community.</p><nav class="gallery-categories" aria-label="Gallery categories">'+links+'</nav>'+selector+'<p class="gallery-count">'+str(len(rows))+' items</p><div class="grid">'+''.join(tile(x) for x in rows)+'</div>'
+ if not rows:body+='<p class="gallery-empty">No published images in this category yet. <a href="/gallery">Explore all people, events and projects ↗</a></p>'
+ response=page('Gallery',body+'</div>');response.body=response.body.replace(b'</head>',b'<link rel="stylesheet" href="/site-assets/gallery.css?v=20261113-2"></head>').replace(b'<body>',b'<body class="gallery-page">');response.headers['content-length']=str(len(response.body));return response
 
 @router.get('/projects',response_class=HTMLResponse)
 def projects_page():
@@ -332,18 +348,8 @@ def project_page(slug:str):
  if not rows:raise HTTPException(404,'Project not found')
  return render_project(rows[0])
 def render_project(d):
- body=('<img style="width:80px;height:80px;object-fit:contain" src="'+E(d['logo_url'])+'" alt="Project logo">' if d.get('logo_url') else '')+'<a href="/projects">← All projects</a><p class="eyebrow">'+E(d.get('status',''))+'</p><h1>'+E(d['title'])+'</h1><p>'+E(d.get('summary',''))+'</p>'
- if d.get('image_url'):body+='<img style="width:100%;max-height:460px;object-fit:cover;border-radius:24px" src="'+E(d['image_url'])+'" alt="'+E(d['title'])+'">'
- for key,label in [('description','About'),('problem','Problem'),('solution','Solution'),('objectives','Objectives'),('features','Features'),('technologies','Technologies'),('contributors','Team'),('mentor','Faculty mentor'),('achievements','Achievements'),('milestones','Progress'),('opportunities','Join the project')]:
-  if render_story(d.get(key,'')):body+='<section class="text"><h2>'+label+'</h2><div>'+render_story(d[key])+'</div></section>'
- people=public_entries(kind='person');selected=[p for p in people if p['id'] in d.get('team_ids',[]) or p['slug'] in d.get('team',[])]
- if selected:body+='<h2>Meet the team</h2>'+''.join('<p><a href="'+E(p['page_url'])+'">'+E(p['name'])+' · @'+E(p['username'])+'</a></p>' for p in selected)
- for key,label in [('github','GitHub'),('url','Live project')]:
-  if d.get(key):body+='<p><a rel="noopener noreferrer" href="'+E(d[key])+'">'+label+' ↗</a></p>'
- if d.get('events'):body+='<h2>Related events</h2>'+''.join('<p><a href="/events#/event/'+E(x['slug'])+'">'+E(x['title'])+'</a></p>' for x in d['events'])
- gallery=public_entries(kind='gallery',target='project:'+d['slug'])
- if gallery:body+='<h2>Project gallery</h2><div class="grid">'+''.join(card(x) for x in gallery)+'</div>'
- return page(d['title'],body)
+ from .project_pages import render
+ return render(d)
 
 @router.get('/api/admin/community/{id}/preview',response_class=HTMLResponse)
 def preview_entry(id:str,req:Request):
@@ -418,11 +424,14 @@ def people_directory(req:Request):
   return directory(s,u)
 
 @router.get('/api/gallery')
-def gallery_feed(event:str=''):
+def gallery_feed(event:str='',category:str=''):
  from .gallery_feed import feed
- return feed(event)
+ return feed(event,category)
 @router.get('/gallery-source/people/{slug}')
 def gallery_portrait(slug:str):
  from .gallery_feed import portrait
  return portrait(slug)
 
+
+# Register project media operations on the shared, permission-protected router.
+from . import project_media

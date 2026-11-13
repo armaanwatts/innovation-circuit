@@ -50,7 +50,7 @@ def directory(s,u):
   if not selectable(s,u,row):continue
   ident=s.get(PersonIdentity,row.id)
   d=json.loads((row.draft_json if assign or allowed(s,u,row) else row.published_json) or '{}')
-  result.append({'id':row.id,'slug':row.slug,'username':ident.username if ident else row.slug,'name':d.get('name',''),'position':d.get('position','')})
+  result.append({'id':row.id,'slug':row.slug,'username':ident.username if ident else row.slug,'name':d.get('name',''),'position':d.get('position',''),'published':row.status=='published' and bool(json.loads(row.published_json or '{}').get('consent'))})
  return sorted(result,key=lambda p:(p['name'].lower(),p['username']))
 
 def team_ids(s,u,values):
