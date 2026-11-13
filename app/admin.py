@@ -179,7 +179,8 @@ def me(req:Request):
   allowed=[k for k in CAPABILITIES if permitted(s,u.id,k)]
   scoped=[{'role':r.role,'scope_kind':r.scope_kind,'scope_id':r.scope_id} for r in roles if unexpired(r.expires_at)]
   definitions=role_choices(s)
-  return {'id':u.id,'name':u.name,'email':u.email,'csrf':new_csrf,'roles':scoped,'allowed_society':allowed,'capabilities':CAPABILITIES,'role_options':[r['key'] for r in definitions],'role_definitions':definitions,'removed_roles':[{'key':key,'label':key.replace('_',' ').title()} for key in sorted(removed_role_keys(s))]}
+  from .core import is_superadmin
+  return {'is_superadmin':is_superadmin(s,u.id),'id':u.id,'name':u.name,'email':u.email,'csrf':new_csrf,'roles':scoped,'allowed_society':allowed,'capabilities':CAPABILITIES,'role_options':[r['key'] for r in definitions],'role_definitions':definitions,'removed_roles':[{'key':key,'label':key.replace('_',' ').title()} for key in sorted(removed_role_keys(s))]}
 @router.get('/permissions/catalog')
 def catalog(req:Request):
  with DB() as s:require(req,s,'permissions.manage');return {'capabilities':CAPABILITIES,'roles':role_choices(s)}

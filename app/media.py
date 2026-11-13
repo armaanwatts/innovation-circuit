@@ -12,7 +12,7 @@ from fastapi import APIRouter, Request, HTTPException, UploadFile, File, Form
 from fastapi.responses import FileResponse
 from PIL import Image, ImageOps, UnidentifiedImageError
 from sqlalchemy import select, func
-from .core import DB, ROOT, utc, new_id, audit
+from .core import DB, ROOT, utc, new_id, audit, is_superadmin
 from .models import Event, EventMedia
 from .public import event_or_404
 from .admin import event_access
@@ -63,8 +63,12 @@ def upload_media(slug: str, req: Request, file: UploadFile = File(...),
                        alt_text: str = Form(''), consent_confirmed: bool = Form(False)):
     if kind not in ('cover', 'gallery'):
         raise HTTPException(400, 'Select cover image or gallery photo')
-    if not consent_confirmed:
-        raise HTTPException(400, 'Confirm you have publication rights and necessary photo consent')
+    with DB() as s:
+        e = event_or_404(s, slug, False)
+        ensure_active(e)
+        actor = event_access(req, s, e, 'events.edit')
+        if not consent_confirmed and not is_superadmin(s, actor.id):
+            raise HTTPException(400, 'Confirm you have publication rights and necessary photo consent')
     if len(caption) > 300 or len(alt_text) > 300:
         raise HTTPException(400, 'Caption and description must each be under 300 characters')
     raw = file.file.read(MAX_UPLOAD + 1)
@@ -90,6 +94,9 @@ def upload_media(slug: str, req: Request, file: UploadFile = File(...),
         e = event_or_404(s, slug, False)
         ensure_active(e)
         actor = event_access(req, s, e, 'events.edit')
+        automatic_approval = is_superadmin(s, actor.id)
+        if not consent_confirmed and not automatic_approval:
+            raise HTTPException(400, 'Confirm you have publication rights and necessary photo consent')
         total = s.scalar(select(func.count(EventMedia.id)).where(EventMedia.event_id == e.id,
                         EventMedia.status != 'deleted')) or 0
         if total >= MAX_IMAGES_PER_EVENT:
@@ -107,7 +114,7 @@ def upload_media(slug: str, req: Request, file: UploadFile = File(...),
                                 file_path=str(path), status='draft', uploaded_by=actor.id,
                                 consent_confirmed=True)
             s.add(record)
-            audit(s, actor.id, 'event_media.uploaded', media_id, {'event': slug, 'kind': kind})
+            audit(s, actor.id, 'event_media.uploaded', media_id, {'event': slug, 'kind': kind, 'approval': 'superadmin_upload_action' if automatic_approval else 'confirmed'})
             s.commit()
         except Exception:
             storage.remove(path)
@@ -138,6 +145,9 @@ def publish_media(slug: str, media_id: str, req: Request):
         e, m = get_media(s, slug, media_id)
         ensure_active(e)
         actor = event_access(req, s, e, 'events.publish')
+        if is_superadmin(s, actor.id):
+            m.consent_confirmed = True
+            audit(s, actor.id, 'content.superadmin_approval', m.id, {'approval': 'explicit_publish_action', 'field': 'consent_confirmed'})
         if not m.consent_confirmed: raise HTTPException(409, 'Publication consent missing')
         if m.kind == 'cover':
             others = s.scalars(select(EventMedia).where(EventMedia.event_id == e.id,

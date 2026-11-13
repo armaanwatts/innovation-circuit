@@ -215,6 +215,18 @@ def role_choices(s:Session):
           {'key':r.key,'label':r.label,'description':r.description,
            'permissions':sorted(role_permissions(s,r.key)),'built_in':False} for r in s.scalars(select(RoleDefinition).order_by(RoleDefinition.label)).all()]
 
+def is_superadmin(s:Session,user_id:str):
+ """Use current, active society roles; never trust a browser-supplied flag."""
+ if s.new or s.dirty or s.deleted:s.flush()
+ return any(r.role=='superadmin' and r.scope_kind=='society' and unexpired(r.expires_at) for r in permission_roles(s,user_id))
+
+def approve_publication(s:Session,user,entity:str,data:dict,field='consent'):
+ """A Superadmin's explicit publish action records their publication approval."""
+ if not is_superadmin(s,user.id):return False
+ data[field]=True
+ audit(s,user.id,'content.superadmin_approval',entity,{'approval':'explicit_publish_action','field':field})
+ return True
+
 def permitted(s:Session,user_id:str,capability:str,scope_kind:str='society',scope_id:str='*'):
  """Deny overrides inherited grants. Event/Division grants do not grant society-wide access."""
  if s.new or s.dirty or s.deleted:s.flush()

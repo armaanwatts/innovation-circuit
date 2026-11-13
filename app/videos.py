@@ -97,6 +97,8 @@ def publish(id:str,req:Request):
   u=video_actor(req,s,True);r=row(s,id)
   if req.headers.get('x-content-version') and req.headers['x-content-version']!=aware(r.updated_at).isoformat():raise HTTPException(409,'This draft changed. Reopen it before publishing.')
   d=json.loads(r.draft_json)
+  from .core import approve_publication
+  approve_publication(s,u,r.id,d)
   if not d.get('consent') or not d.get('targets'):raise HTTPException(422,'Confirm recording permission and assign at least one page')
   if d['provider']=='upload' and not d.get('asset'):raise HTTPException(422,'Upload a video first')
   for target in d['targets']:

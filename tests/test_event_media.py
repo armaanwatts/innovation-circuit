@@ -67,7 +67,7 @@ def test_media_end_to_end():
   invalid=c.post(base,headers=headers,files={'file':('bad.png',b'<script>alert(1)</script>','image/png')},data={'kind':'gallery','consent_confirmed':'true'})
   assert invalid.status_code==415
   no_consent=c.post(base,headers=headers,files={'file':('valid.png',image_bytes(),'image/png')},data={'kind':'gallery'})
-  assert no_consent.status_code==400
+  assert no_consent.status_code==200 # Superadmin approval is recorded by the upload action.
   draft=c.post(base,headers=headers,files={'file':('draft.png',image_bytes(),'image/png')},data={'kind':'gallery','consent_confirmed':'true'})
   did=draft.json()['id'];assert c.delete(f'{base}/{did}',headers=headers).status_code==200
   assert c.get(f'{base}/{did}/file').status_code==404

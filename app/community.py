@@ -173,6 +173,8 @@ def publish(id:str,req:Request):
   if not allowed(s,u,row,True):raise HTTPException(403,'Publishing permission required')
   if req.headers.get('x-content-version') and req.headers['x-content-version']!=aware(row.updated_at).isoformat():raise HTTPException(409,'This draft changed. Reopen and review it before publishing.')
   d=json.loads(row.draft_json)
+  from .core import approve_publication
+  approve_publication(s,u,row.id,d)
   if not d.get('consent'):raise HTTPException(422,'Confirm permission to publish this content')
   if row.kind=='gallery' and (not d.get('image') or not d.get('alt')):raise HTTPException(422,'Upload an image and add alternative text before publishing')
   d['review_state']='approved';row.draft_json=json.dumps(d)
@@ -286,7 +288,7 @@ def public_entries(kind:str='',event:str='',homepage:bool=False,target:str=''):
 
 E=lambda x:html.escape(str(x),quote=True)
 def page(title,body):
- return HTMLResponse('''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'''+E(title)+''' · Innovation Circuit</title><link rel="stylesheet" href="/site-assets/community.css"></head><body><header><a class="brand" href="/">IC / Innovation Circuit</a><nav><a href="/projects">Projects</a><a href="/people">People</a><a href="/gallery">Gallery</a><a href="/divisions">Divisions</a><a href="/stories">Stories</a><a href="/events">Events</a></nav></header><main>'''+body+'''</main><footer>Innovation Circuit · University of York Mumbai</footer><script src="/site-assets/video-player.js"></script></body></html>''',headers={'Cache-Control':'no-store'})
+ return HTMLResponse('''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'''+E(title)+''' · Innovation Circuit</title><link rel="stylesheet" href="/site-assets/community.css?v=20261113-forms"></head><body><header><a class="brand" href="/">IC / Innovation Circuit</a><nav><a href="/projects">Projects</a><a href="/people">People</a><a href="/gallery">Gallery</a><a href="/divisions">Divisions</a><a href="/stories">Stories</a><a href="/events">Events</a></nav></header><main>'''+body+'''</main><footer>Innovation Circuit · University of York Mumbai</footer><script src="/site-assets/video-player.js"></script></body></html>''',headers={'Cache-Control':'no-store'})
 def card(d):
  photo='<img loading="lazy" '+('srcset="'+E(d['image_url'])+'?w=360 360w, '+E(d['image_url'])+'?w=720 720w, '+E(d['image_url'])+'?w=1440 1440w" sizes="(max-width:620px) 100vw, 33vw" ' if d['image_url'].startswith('/community-media/') else '')+'src="'+E(d['image_url'])+'" alt="'+E(d.get('alt') or d.get('name',''))+'">' if d.get('image_url') else '<div class="initial">'+E(d.get('name','IC')[:1])+'</div>'
  if d['kind'] in ('person','project'):return '<a class="card" href="'+E(d.get('page_url',d.get('url',''))) +'">'+photo+'<div><h2>'+E(d.get('name',d.get('title','')))+'</h2><p>'+E(d.get('position',''))+'</p><small>'+E(d.get('division',''))+'</small></div></a>'
@@ -316,14 +318,14 @@ def render_person(d):
  body+='<p class="eyebrow">@'+E(d.get('username',d['slug']))+'</p>'
  body+='<p>'+E(d.get('summary',''))+'</p><p>'+E(d.get('department',''))+'</p>'+''.join('<span class="role-badge">'+E(x)+'</span> ' for x in d.get('roles',[]))
  for key,label in [('bio','About'),('skills','Skills & interests'),('projects','Projects'),('achievements','Achievements'),('experience','Experience')]:
-  if render_story(d.get(key,'')):body+='<section class="text"><h2>'+label+'</h2><p>'+render_story(d[key])+'</p></section>'
+  if render_story(d.get(key,'')):body+='<section class="text"><h2>'+label+'</h2><div class="profile-prose">'+render_story(d[key])+'</div></section>'
  body+='<div class="links">'+''.join('<a rel="noopener noreferrer" href="'+E(d[k])+'">'+label+' ↗</a>' for k,label in [('linkedin','LinkedIn'),('portfolio','Portfolio'),('github','GitHub')] if d.get(k))+('</div>')
  if d.get('public_email'):body+='<p><a href="mailto:'+E(d['public_email'])+'">'+E(d['public_email'])+'</a></p>'
  if d['events']:body+='<h2>Events</h2>'+''.join('<p><a href="/events#/event/'+E(x['slug'])+'">'+E(x['title'])+'</a></p>' for x in d['events'])
  gallery=public_entries(kind='gallery',target='person:'+d['slug'])
  if gallery:body+='<h2>Gallery</h2><div class="grid">'+''.join(card(x) for x in gallery)+'</div>'
  projects=[x for x in public_entries(kind='project') if d['id'] in x.get('team_ids',[]) or d['slug'] in x.get('team',[])]
- if projects:body+='<h2>Project contributions</h2><div class="grid">'+''.join(card(x) for x in projects)+'</div>'
+ if projects:body+='<section class="profile-projects"><h2>Project contributions</h2><div class="profile-project-list">'+''.join('<a class="profile-project-card" href="'+E(x['page_url'])+'">'+('<img loading="lazy" src="'+E(x['image_url'])+'" alt="'+E(x['title'])+'">' if x.get('image_url') else '<span class="profile-project-initial" aria-hidden="true">✳</span>')+'<div><small>'+E(x.get('status','Project'))+'</small><h3>'+E(x['title'])+'</h3><p>'+E(x.get('summary') or x.get('description_excerpt',''))+'</p><span>Explore project ↗</span></div></a>' for x in projects)+'</div></section>'
  return page(d['name'],body)
 @router.get('/gallery',response_class=HTMLResponse)
 def gallery_page(event:str='',category:str=''):
