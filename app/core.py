@@ -10,7 +10,7 @@ from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError
 from dotenv import load_dotenv
 from fastapi import Depends,HTTPException,Request
-from sqlalchemy import create_engine,select
+from sqlalchemy import create_engine,select,event
 from sqlalchemy.orm import Session,sessionmaker
 from .models import Base,User,Role,RoleDefinition,PermissionOverride,SessionToken,Audit,Notification,utc
 ROOT=Path(__file__).resolve().parent.parent
@@ -177,13 +177,36 @@ def removed_role_keys(s:Session):
  if 'removed_role_keys' not in s.info:s.info['removed_role_keys']=set(s.scalars(select(SiteContent.slug).where(SiteContent.kind=='removed_role')).all())
  return s.info['removed_role_keys']
 
+def permission_roles(s:Session,user_id:str):
+ cache=s.info.setdefault('permission_roles',{})
+ if user_id not in cache:cache[user_id]=s.scalars(select(Role).where(Role.user_id==user_id).execution_options(populate_existing=True)).all()
+ return cache[user_id]
+
+def permission_overrides(s:Session,user_id:str):
+ cache=s.info.setdefault('permission_overrides',{})
+ if user_id not in cache:cache[user_id]=s.scalars(select(PermissionOverride).where(PermissionOverride.user_id==user_id).execution_options(populate_existing=True)).all()
+ return cache[user_id]
+
+def clear_permission_snapshot(s,*args):
+ for key in ('permission_roles','permission_overrides','permission_definitions','removed_role_keys'):s.info.pop(key,None)
+
+# These snapshots live only inside a single DB Session, never across requests.
+event.listen(Session,'after_flush',clear_permission_snapshot)
+event.listen(Session,'after_commit',clear_permission_snapshot)
+event.listen(Session,'after_rollback',clear_permission_snapshot)
+@event.listens_for(Session,'do_orm_execute')
+def invalidate_permission_bulk_write(state):
+ if state.is_update or state.is_delete:clear_permission_snapshot(state.session)
+
 def role_permissions(s:Session,role_name:str):
  if role_name in removed_role_keys(s):return set()
  if role_name in DEFAULT_ROLES:return DEFAULT_ROLES[role_name]
- definition=s.get(RoleDefinition,role_name)
- if not definition:return set()
- try:return set(json.loads(definition.permissions_json)) & set(CAPABILITIES)
- except (ValueError,TypeError):return set()
+ cache=s.info.setdefault('permission_definitions',{})
+ if role_name not in cache:
+  definition=s.get(RoleDefinition,role_name)
+  try:cache[role_name]=(set(json.loads(definition.permissions_json)) & set(CAPABILITIES)) if definition else set()
+  except (ValueError,TypeError):cache[role_name]=set()
+ return cache[role_name]
 
 def role_choices(s:Session):
  removed=removed_role_keys(s)
@@ -194,14 +217,15 @@ def role_choices(s:Session):
 
 def permitted(s:Session,user_id:str,capability:str,scope_kind:str='society',scope_id:str='*'):
  """Deny overrides inherited grants. Event/Division grants do not grant society-wide access."""
- roles=s.scalars(select(Role).where(Role.user_id==user_id)).all()
+ if s.new or s.dirty or s.deleted:s.flush()
+ roles=permission_roles(s,user_id)
  active=[r for r in roles if unexpired(r.expires_at)]
  if any(r.role=='superadmin' and r.scope_kind=='society' for r in active):return True
  def match(kind,ident):
   if kind=='society':return True
   return scope_kind==kind and (ident==scope_id or ident=='*')
- overrides=s.scalars(select(PermissionOverride).where(PermissionOverride.user_id==user_id,PermissionOverride.capability==capability)).all()
- matched=[x for x in overrides if unexpired(x.expires_at) and match(x.scope_kind,x.scope_id)]
+ overrides=permission_overrides(s,user_id)
+ matched=[x for x in overrides if x.capability==capability and unexpired(x.expires_at) and match(x.scope_kind,x.scope_id)]
  if any(x.state=='deny' for x in matched):return False
  if any(x.state=='allow' for x in matched):return True
  return any(capability in role_permissions(s,r.role) and match(r.scope_kind,r.scope_id) for r in active)

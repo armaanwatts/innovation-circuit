@@ -10,7 +10,7 @@ from fastapi.responses import FileResponse,StreamingResponse
 from pydantic import BaseModel,Field,EmailStr
 from sqlalchemy import select,delete,func,text
 from sqlalchemy.orm import Session
-from .core import DB,ROOT,PUB,SECRET,CAPABILITIES,DEFAULT_ROLES,ph,totp_valid,totp_secret,totp_uri,request_session,require_csrf,session_csrf,require,permitted,hid,new_id,utc,unexpired,enqueue,email_send,audit,aware,COOKIE_SECURE,role_choices,role_permissions,removed_role_keys
+from .core import DB,ROOT,PUB,SECRET,CAPABILITIES,DEFAULT_ROLES,ph,totp_valid,totp_secret,totp_uri,request_session,require_csrf,session_csrf,require,permitted,hid,new_id,utc,unexpired,enqueue,email_send,audit,aware,COOKIE_SECURE,role_choices,role_permissions,removed_role_keys,permission_roles
 from .models import User,Role,PermissionOverride,SessionToken,Event,TicketCategory,Registration,Invitation,AttendanceSync,Certificate,CertificateTemplate,Audit,Notification,LoginAttempt,RoleDefinition,EventPeopleMigration,EventPerson,SiteContent
 from .richtext import clean_story
 from .public import as_public_event,lock_event,event_full,event_or_404,qr_token,ticket_from_token,response_reg,categories,count_seats
@@ -172,13 +172,14 @@ def me(req:Request):
  with DB() as s:
   u,t=request_session(req,s)
   if not u:raise HTTPException(401,'Please log in')
-  roles=s.scalars(select(Role).where(Role.user_id==u.id)).all()
+  roles=permission_roles(s,u.id)
   from .core import hid
   new_csrf=session_csrf(t.token_hash)
   if t.csrf_hash!=hid(new_csrf):t.csrf_hash=hid(new_csrf);s.commit()
   allowed=[k for k in CAPABILITIES if permitted(s,u.id,k)]
   scoped=[{'role':r.role,'scope_kind':r.scope_kind,'scope_id':r.scope_id} for r in roles if unexpired(r.expires_at)]
-  return {'id':u.id,'name':u.name,'email':u.email,'csrf':new_csrf,'roles':scoped,'allowed_society':allowed,'capabilities':CAPABILITIES,'role_options':[r['key'] for r in role_choices(s)],'role_definitions':role_choices(s),'removed_roles':[{'key':key,'label':key.replace('_',' ').title()} for key in sorted(removed_role_keys(s))]}
+  definitions=role_choices(s)
+  return {'id':u.id,'name':u.name,'email':u.email,'csrf':new_csrf,'roles':scoped,'allowed_society':allowed,'capabilities':CAPABILITIES,'role_options':[r['key'] for r in definitions],'role_definitions':definitions,'removed_roles':[{'key':key,'label':key.replace('_',' ').title()} for key in sorted(removed_role_keys(s))]}
 @router.get('/permissions/catalog')
 def catalog(req:Request):
  with DB() as s:require(req,s,'permissions.manage');return {'capabilities':CAPABILITIES,'roles':role_choices(s)}

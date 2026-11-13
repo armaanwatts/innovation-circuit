@@ -117,7 +117,7 @@ html,body{max-width:100%;overflow-x:clip}
 <meta name="ic-combined-update" content="20261107-cms-v1"><meta name="ic-mobile-build" content="IC-MOBILE-FIX-20261107-V2"><meta name="ic-role-roster-build" content="20261107-role-roster-v1">
 <link rel="stylesheet" href="/site-assets/editor.css?v=20261111-4">
 <link rel="stylesheet" href="/site-assets/finance.css?v=20261110">
-<link rel="stylesheet" href="/site-assets/dashboard-workspaces.css?v=20261113-1"></head><body><div class="cosmos" aria-hidden="true"></div><div id="root"></div><div id="toast" role="status" aria-live="polite"></div>
+<link rel="stylesheet" href="/site-assets/dashboard-workspaces.css?v=20261113-2"><link rel="stylesheet" href="/site-assets/admin-consistency.css?v=20261113-1"></head><body><div class="cosmos" aria-hidden="true"></div><div id="root"><div class="login-screen"><p role="status">Connecting to your secure workspace…</p></div></div><div id="toast" role="status" aria-live="polite"></div>
 <script>
 'use strict';
 const $=s=>document.querySelector(s),esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -132,9 +132,9 @@ const post=(path,p)=>api(path,{method:'POST',body:JSON.stringify(p||{})});const 
 function theme(){let x=localStorage.getItem('ic_admin_theme')||'dark';document.documentElement.dataset.theme=x}
 function toggleTheme(){let x=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=x;localStorage.setItem('ic_admin_theme',x)}
 function loginScreen(msg=''){auth=null;$('#root').innerHTML=`<div class="login-screen"><section class="login"><div class="brand" style="padding:0"><div class="mark">IC</div><div class="brandname">INNOVATION CIRCUIT<span>MANAGEMENT</span></div></div><div class="eyebrow" style="margin-top:30px">ONE CONNECTED WORKSPACE</div><h1>Welcome <span class="serif">back.</span></h1><p>Staff access requires your individual password and six-digit authenticator code. Permissions are assigned by the Super Admin.</p>${msg?`<div class="error" style="margin-top:15px">${esc(msg)}</div>`:''}<form id="loginForm"><div class="field"><label>Email address</label><input class="input" name="email" type="email" autocomplete="username" required></div><div class="field"><label>Password</label><input class="input" name="password" type="password" autocomplete="current-password" required></div><div class="field"><label>Authenticator code</label><input class="input" name="totp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" placeholder="6-digit code" required></div><button class="btn primary" type="submit">Sign in securely ↗</button></form><p style="margin-top:19px"><a href="/">← Main website</a> · <a href="/events">Events</a></p></section></div>`;
- $('#loginForm').onsubmit=async ev=>{ev.preventDefault();let d=Object.fromEntries(new FormData(ev.target));try{let r=await api('/admin/login',{method:'POST',body:JSON.stringify(d)});csrf=r.csrf;await bootstrap()}catch(err){loginScreen(err.message)}}}
-async function bootstrap(){try{auth=await api('/admin/me');csrf=auth.csrf;events=await api('/admin/events');layout();show(page)}catch{loginScreen()}}
-function layout(){const options=navItems.filter(([key])=>['overview','events','account','review'].includes(key)||can(capMap[key])|| (['registrations','checkin','certificates','finance'].includes(key)&&events.some(e=>e.allowed_actions?.[capMap[key]])));$('#root').innerHTML=`<div class="shell"><aside class="side"><div class="brand"><div class="mark">IC</div><div class="brandname">INNOVATION CIRCUIT<span>MANAGEMENT</span></div></div><nav class="navlist" id="navlist" aria-label="Management navigation">${options.map(([key,ic,title])=>`<button class="navitem" data-page="${key}" aria-label="${title}"><span>${ic}</span><span class="nav-label">${title}</span></button>`).join('')}</nav><div class="sidebottom"><span class="muted" style="font-size:11px">Shared governance, scoped workspaces.</span><a href="/" class="muted textlink" style="font-size:12px">↗ Main website</a><button class="btn tiny" id="logout">Sign out</button></div></aside><main class="main"><header class="top"><div class="eyebrow">UNIVERSITY OF YORK · MUMBAI</div><div class="row"><button class="btn tiny" id="theme" aria-label="Toggle theme">◐ Theme</button><span class="avatar">${esc((auth.name||'IC').slice(0,1).toUpperCase())}</span><span class="muted" style="font-size:12px">${esc(auth.name)}</span></div></header><section id="view" aria-live="polite"></section></main></div>`;
+ $('#loginForm').onsubmit=async ev=>{ev.preventDefault();let d=Object.fromEntries(new FormData(ev.target));const button=ev.target.querySelector('[type=submit]');if(button.disabled)return;button.disabled=true;button.textContent='Verifying sign-in…';try{let r=await api('/admin/login',{method:'POST',body:JSON.stringify(d)});csrf=r.csrf;await bootstrap()}catch(err){loginScreen(err.message)}}}
+async function bootstrap(knownAuth=null){$('#root').innerHTML='<div class="login-screen"><section class="login" role="status" aria-live="polite"><div class="eyebrow">INNOVATION CIRCUIT</div><h1>Opening your workspace…</h1><p>Loading your permissions and events securely. If the service has been idle, the first visit may take longer.</p></section></div>';try{const result=await Promise.all([knownAuth?Promise.resolve(knownAuth):api('/admin/me'),api('/admin/events')]);auth=result[0];csrf=auth.csrf;events=result[1];layout();show(page)}catch(error){loginScreen(error.message||'Could not load your workspace. Please retry.')}}
+function layout(){const options=navItems.filter(([key])=>['overview','events','account','review'].includes(key)||can(capMap[key])|| (['registrations','checkin','certificates','finance'].includes(key)&&events.some(e=>e.allowed_actions?.[capMap[key]])));$('#root').innerHTML=`<div class="shell"><aside class="side"><div class="brand"><div class="mark">IC</div><div class="brandname">INNOVATION CIRCUIT<span>MANAGEMENT</span></div></div><nav class="navlist" id="navlist" aria-label="Management navigation">${options.map(([key,ic,title])=>`<button class="navitem" data-page="${key}" aria-label="${title}"><span>${ic}</span><span class="nav-label">${title}</span></button>`).join('')}</nav><div class="sidebottom"><span class="muted" style="font-size:11px">Shared governance, scoped workspaces.</span><a href="/" class="muted textlink" style="font-size:12px">↗ Main website</a><button class="btn tiny" id="logout">Sign out</button></div></aside><main class="main"><header class="top"><div class="eyebrow">UNIVERSITY OF YORK · MUMBAI</div><div class="row"><button class="btn tiny" id="theme" aria-label="Toggle theme">◐ Theme</button><span class="avatar">${esc((auth.name||'IC').slice(0,1).toUpperCase())}</span><span class="muted" style="font-size:12px">${esc(auth.name)}</span></div></header><section id="view" aria-live="polite"></section><footer class="admin-footer"><span>Innovation Circuit · University of York, Mumbai</span><nav aria-label="Management footer"><a href="/">Main website ↗</a><a href="/events">Public events ↗</a><a href="mailto:innovation.circuit@mumbai.york.ac.uk">Contact</a></nav></footer></main></div>`;
  document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>show(b.dataset.page));$('#logout').onclick=async()=>{try{await post('/admin/logout',{})}finally{csrf='';loginScreen()}};$('#theme').onclick=toggleTheme;}
 function title(ey,h,sub){return `<div class="panehead"><span class="eyebrow">${ey}</span><h1>${h}</h1><p>${sub}</p></div>`}
 function chooseEvent(){return `<select class="input" id="activeEvent"><option value="">Select an assigned event</option>${events.map(e=>`<option value="${esc(e.slug)}" ${e.slug===activeEvent?'selected':''}>${esc(e.title)} · ${esc(e.status)}</option>`).join('')}</select>`}
@@ -555,21 +555,21 @@ function siteEditor(item){
  if($('#siteDelete'))$('#siteDelete').onclick=async()=>{if(!confirm('Delete this unissued draft?'))return;try{await del('/admin/site/items/'+item.id);siteActive='';toast('Draft deleted');await websitePage()}catch(e){toast(e.message,true)}};
 }
 
-theme();api('/admin/me').then(x=>{auth=x;bootstrap()}).catch(()=>loginScreen());
-</script><script src="/site-assets/community-admin.js?v=20261112-1"></script>
-<script src="/site-assets/editor-tools.js?v=20261111-4"></script>
-<script src="/site-assets/media-tools.js"></script>
-<script src="/site-assets/people-mentions.js?v=20261112-1"></script><script src="/site-assets/project-tools.js?v=20261112-1"></script>
-<script src="/site-assets/video-player.js"></script><script src="/site-assets/video-admin.js"></script><script src="/site-assets/account-recovery.js"></script>
-<script src="/site-assets/image-crop.js"></script>
-<script>window.addEventListener("load",()=>{if(auth){layout();show(page)}});</script><script src="/site-assets/review-tools.js?v=20261113-1"></script>
-<script src="/site-assets/form-progress.js"></script>
-<script src="/site-assets/mail-ui.js"></script>
-<script src="/site-assets/navigation-guard.js"></script>
-<script src="/site-assets/finance-tools.js?v=20261111-receipts"></script>
-<script src="/site-assets/certificate-attendance.js?v=20261111"></script>
-<script src="/site-assets/registration-records.js?v=20261111"></script>
-<script src="/site-assets/people-controls.js?v=20261111"></script>
-<script src="/site-assets/role-tools.js?v=20261112-1"></script>
-<script src="/site-assets/dashboard-workspaces.js?v=20261113-1"></script>
+theme();document.addEventListener('DOMContentLoaded',()=>{document.getElementById('root').innerHTML='<div class="login-screen"><p role="status">Connecting to your secure workspace…</p></div>';api('/admin/me').then(x=>bootstrap(x)).catch(()=>loginScreen())},{once:true});
+</script><script defer src="/site-assets/community-admin.js?v=20261112-1"></script>
+<script defer src="/site-assets/editor-tools.js?v=20261111-4"></script>
+<script defer src="/site-assets/media-tools.js"></script>
+<script defer src="/site-assets/people-mentions.js?v=20261112-1"></script><script defer src="/site-assets/project-tools.js?v=20261112-1"></script>
+<script defer src="/site-assets/video-player.js"></script><script defer src="/site-assets/video-admin.js"></script><script defer src="/site-assets/account-recovery.js"></script>
+<script defer src="/site-assets/image-crop.js"></script>
+<script defer src="/site-assets/review-tools.js?v=20261113-1"></script>
+<script defer src="/site-assets/form-progress.js"></script>
+<script defer src="/site-assets/mail-ui.js"></script>
+<script defer src="/site-assets/navigation-guard.js"></script>
+<script defer src="/site-assets/finance-tools.js?v=20261111-receipts"></script>
+<script defer src="/site-assets/certificate-attendance.js?v=20261111"></script>
+<script defer src="/site-assets/registration-records.js?v=20261111"></script>
+<script defer src="/site-assets/people-controls.js?v=20261111"></script>
+<script defer src="/site-assets/role-tools.js?v=20261112-1"></script>
+<script defer src="/site-assets/dashboard-workspaces.js?v=20261113-2"></script>
 </body></html>
