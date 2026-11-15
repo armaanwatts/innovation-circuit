@@ -11,6 +11,34 @@ def social_icon(key):
   'email':'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 6 9 7 9-7"/>'}
  return '<svg class="person-social-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'+shapes[key]+'</svg>'
 
+def experience_cards(value):
+ """Group legacy paragraph headings without changing saved content."""
+ import html
+ from .project_pages import content
+ from .community import E
+ markup=content(value)
+ blocks=list(re.finditer(r'<p[^>]*>(.*?)</p>',markup,re.S))
+ if not blocks or re.sub(r'<p[^>]*>.*?</p>','',markup,flags=re.S).strip():
+  return '<div class="experience-prose">'+markup+'</div>'
+ entries=[]
+ for block in blocks:
+  text=html.unescape(re.sub(r'<[^>]*>','',block[1])).strip()
+  heading=bool(text and len(text)<=120 and not re.search(r'[.!?]$',text) and ('|' in text or ' — ' in text or len(text)<=55))
+  if heading:entries.append([text,''])
+  elif entries:entries[-1][1]+=block[0]
+  else:return '<div class="experience-prose">'+markup+'</div>'
+ if not entries:return '<div class="experience-prose">'+markup+'</div>'
+ result='<div class="person-experience-list">'
+ for title,description in entries:
+  role,separator,meta=title.partition('|')
+  role,dash,organization=role.strip().partition(' — ')
+  result+='<article class="person-experience-card"><div class="experience-marker" aria-hidden="true"></div><div class="experience-card-heading"><div><h3>'+E(role.strip())+'</h3>'
+  if organization:result+='<p class="experience-organization">'+E(organization.strip())+'</p>'
+  result+='</div>'
+  if meta:result+='<span class="experience-period">'+E(meta.strip())+'</span>'
+  result+='</div><div class="experience-description">'+description+'</div></article>'
+ return result+'</div>'
+
 def render(d):
  from .community import E,page,public_entries,card
  from .profile_records import render_records
@@ -32,7 +60,7 @@ def render(d):
   from .timelines import legacy_achievements
   achievements+=('<details class="timeline-notes"><summary>Additional achievement notes</summary>'+legacy_achievements(d['achievements'])+'</details>' if d.get('achievement_entries') else legacy_achievements(d['achievements']))
  if achievements:sections.append(('achievements','Achievements',achievements))
- if d.get('experience'):sections.append(('experience','Experience',content(d['experience'])))
+ if d.get('experience'):sections.append(('experience','Experience',experience_cards(d['experience'])))
  if d.get('events'):sections.append(('events','Events & activities','<div class="profile-event-links">'+''.join('<a href="/events#/event/'+E(x['slug'])+'">'+E(x['title'])+' <span>View event ↗</span></a>' for x in d['events'])+'</div>'))
  gallery=public_entries(kind='gallery',target='person:'+d['slug'])
  if gallery:sections.append(('gallery','Gallery','<div class="grid">'+''.join(card(x) for x in gallery)+'</div>'))
@@ -57,4 +85,4 @@ def render(d):
   markup=markup.replace('<section class="text"><h2>Projects</h2>','<section class="profile-structured">').replace('<section class="text"><h2>Achievements</h2>','<section class="profile-structured">')
   body+='<section id="person-'+key+'" class="person-section"><h2>'+label+'</h2><div class="person-section-body">'+markup+'</div></section>'
  body+='</div></div></div>'
- response=page(d['name'],body);response.body=response.body.replace(b'</head>',b'<link rel="stylesheet" href="/site-assets/timelines.css?v=20261115-1"><link rel="stylesheet" href="/site-assets/profile-page.css?v=20261115-social-icons"></head>').replace(b'<body>',b'<body class="person-page">');response.headers['content-length']=str(len(response.body));return response
+ response=page(d['name'],body);response.body=response.body.replace(b'</head>',b'<link rel="stylesheet" href="/site-assets/timelines.css?v=20261115-1"><link rel="stylesheet" href="/site-assets/profile-page.css?v=20261115-experience"></head>').replace(b'<body>',b'<body class="person-page">');response.headers['content-length']=str(len(response.body));return response
