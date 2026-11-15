@@ -311,15 +311,34 @@ def card(d):
  if d['kind'] in ('person','project'):return '<a class="card" href="'+E(d.get('page_url',d.get('url',''))) +'">'+photo+'<div><h2>'+E(d.get('name',d.get('title','')))+'</h2><p>'+E(d.get('position',''))+'</p><small>'+E(d.get('division',''))+'</small></div></a>'
  return '<figure class="card"><a href="'+E(d['image_url'])+'" target="_blank" rel="noopener">'+photo+'</a><figcaption><h2>'+E(d['title'])+'</h2><p>'+render_story(d.get('caption',''))+'</p></figcaption></figure>'
 @router.get('/people',response_class=HTMLResponse)
-def people_page():
- rows=public_entries(kind='person')
+def people_page(category:str=''):
  from .cms import members_json,faculty_json
+ leaders=members_json();faculty=faculty_json();rows=public_entries(kind='person')
  known={r['slug'] for r in rows}
- for person in members_json()+faculty_json():
+ leader_slugs={r.get('slug') for r in leaders};faculty_slugs={r.get('slug') for r in faculty}
+ for person in leaders+faculty:
   slug=person.get('slug')
   if slug and slug not in known:
    rows.append({**person,'kind':'person','slug':slug,'page_url':'/people/'+slug,'image_url':person.get('photo_url','')});known.add(slug)
- return page('People','<p class="eyebrow">OUR COMMUNITY</p><h1>The people behind<br>the ideas.</h1><p>Meet our members, faculty and collaborators.</p><div class="grid">'+''.join(card(x) for x in rows)+'</div>'+('' if rows else '<p>Profiles will appear here once published.</p>'))
+ def groups(person):
+  tags=[]
+  if person.get('leadership') or person['slug'] in leader_slugs or person.get('category','').lower()=='leadership':tags.append('leadership')
+  if person.get('faculty') or person['slug'] in faculty_slugs or person.get('category','').lower()=='faculty':tags.append('faculty')
+  return tags
+ selected=category if category in ('leadership','faculty') else ''
+ filtered=[r for r in rows if not selected or selected in groups(r)]
+ filters='<nav class="people-filters" aria-label="Filter people">'
+ for key,label in [('','All'),('leadership','Leadership'),('faculty','Faculty')]:
+  count=sum(1 for r in rows if not key or key in groups(r))
+  filters+='<a href="/people'+('?category='+key if key else '')+'"'+(' aria-current="page"' if selected==key else '')+'>'+label+' <span>'+str(count)+'</span></a>'
+ filters+='</nav>'
+ tiles=''
+ for r in filtered:
+  photo=('<img loading="lazy" decoding="async" src="'+E(r['image_url'])+'" alt="Portrait of '+E(r.get('name',''))+'" width="400" height="500">' if r.get('image_url') else '<div class="people-initial" aria-hidden="true">'+E(''.join(n[0] for n in r.get('name','IC').split()[:2]))+'</div>')
+  tags=groups(r);label='Faculty' if 'faculty' in tags else 'Leadership' if 'leadership' in tags else 'Community'
+  tiles+='<a class="people-card" href="'+E(r['page_url'])+'"><div class="people-portrait">'+photo+'<span class="people-category">'+label+'</span></div><div class="people-card-info"><h2>'+E(r.get('name',''))+'</h2><p>'+E(r.get('position',''))+'</p><span class="people-view">View profile <span aria-hidden="true">↗</span></span></div></a>'
+ response=page('People','<div class="people-directory"><p class="eyebrow">OUR COMMUNITY</p><h1>The people behind<br>the ideas.</h1><p class="people-lead">Meet our members, faculty and collaborators.</p>'+filters+'<div class="people-grid">'+tiles+'</div>'+('' if filtered else '<p>No published profiles in this category yet.</p>')+'</div>')
+ response.body=response.body.replace(b'</head>',b'<link rel="stylesheet" href="/site-assets/people-directory.css?v=20261115-1"></head>');response.headers['content-length']=str(len(response.body));return response
 @router.get('/people/{slug}',response_class=HTMLResponse)
 def person_page(slug:str):
  rows=[x for x in public_entries(kind='person') if x['slug']==slug]
