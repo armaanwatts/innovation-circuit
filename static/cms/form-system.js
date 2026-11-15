@@ -5,7 +5,7 @@
   communityForm:form=>form.elements.namedItem('name')?[
    ['Details',['slug','name','username','position','degree','category','division','roles','department','state','summary']],
    ['Biography',['bio','skills','projects','achievements','experience','project_entries','achievement_entries']],
-   ['Links & portrait',['github','linkedin','portfolio','public_email','events','photo']],
+   ['Links & portrait',['github','instagram','linkedin','portfolio','public_email','events','photo']],
    ['Publishing',['account_id','owner_id','editors','leadership','faculty','homepage','consent','display_order']]
   ]:[['Photo',['slug','title','caption','alt','photo']],['Placement',['event_slug','targets','homepage']],['Publishing',['consent','display_order']]],
   videoForm:()=>[['Video',['title','video_description','url','video_file','poster_file']],['Placement',['targets','visibility','aspect','featured','display_order']],['Accessibility',['transcript','captions','caption_language']],['Publishing',['consent']]]

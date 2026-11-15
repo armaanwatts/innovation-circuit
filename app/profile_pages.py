@@ -35,7 +35,7 @@ def render(d):
  if d.get('degree'):body+='<p class="person-degree">'+E(d['degree'])+'</p>'
  if d.get('summary'):body+='<p class="person-summary">'+E(d['summary'])+'</p>'
  if d.get('roles'):body+='<div class="person-roles">'+''.join('<span>'+E(x)+'</span>' for x in d['roles'])+'</div>'
- contacts=''.join('<a href="'+E(d[key])+'" target="_blank" rel="noopener noreferrer">'+label+' ↗</a>' for key,label in [('linkedin','LinkedIn'),('github','GitHub'),('portfolio','Portfolio')] if d.get(key))
+ contacts=''.join('<a href="'+E(d[key])+'" target="_blank" rel="noopener noreferrer">'+label+' ↗</a>' for key,label in [('instagram','Instagram'),('linkedin','LinkedIn'),('github','GitHub'),('portfolio','Portfolio')] if d.get(key))
  if d.get('public_email'):contacts+='<a href="mailto:'+E(d['public_email'])+'">Contact by email ↗</a>'
  if contacts:body+='<div class="person-contact-links">'+contacts+'</div>'
  if d.get('state')=='former':body+='<span class="person-former">Former member</span>'

@@ -51,7 +51,7 @@ def getrow(s,id):
 
 def clean(s,kind,d):
  if kind not in KINDS:raise HTTPException(422,'Unknown content type')
- fields={'name':160,'position':160,'degree':180,'division':80,'category':80,'bio':4000,'skills':800,'projects':2000,'achievements':2000,'linkedin':500,'portfolio':500,'photo_url':350,'github':500,'experience':5000,'department':180,'summary':1200,'state':20,'public_email':254,'owner_id':36} if kind=='person' else {'title':180,'caption':1200,'alt':300,'event_slug':150}
+ fields={'name':160,'position':160,'degree':180,'division':80,'category':80,'bio':4000,'skills':800,'projects':2000,'achievements':2000,'linkedin':500,'instagram':500,'portfolio':500,'photo_url':350,'github':500,'experience':5000,'department':180,'summary':1200,'state':20,'public_email':254,'owner_id':36} if kind=='person' else {'title':180,'caption':1200,'alt':300,'event_slug':150}
  if kind=='project':fields={'title':180,'category':85,'status':45,'description':30000,'division':80,'contributors':240,'url':500,'image_url':350,'summary':1200,'problem':5000,'solution':5000,'objectives':5000,'features':5000,'technologies':2000,'mentor':180,'github':500,'achievements':5000,'milestones':5000,'opportunities':2000,'owner_id':36}
  out={}
  for key,limit in fields.items():
@@ -59,7 +59,7 @@ def clean(s,kind,d):
   if not isinstance(val,str) or len(val)>limit:raise HTTPException(422,'Invalid '+key)
   out[key]=clean_story(val.strip()) if key in ('bio','projects','achievements','caption','description','problem','solution','objectives','features','milestones') else val.strip()
  if not out['name' if kind=='person' else 'title']:raise HTTPException(422,'Name or title is required')
- for key in ('linkedin','portfolio','github','url'):
+ for key in ('linkedin','instagram','portfolio','github','url'):
   if key in out:out[key]=secure_url(out[key])
  if kind=='person':out['photo_url']=secure_url(out.get('photo_url',''),True)
  if kind in ('person','project'):
