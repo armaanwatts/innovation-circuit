@@ -21,7 +21,10 @@ def test_pages_settings_social_and_preserved_project_fields():
   login=c.post('/api/admin/login',json={'email':'content@example.com','password':'long-password-123','totp':get_totp(secret)});h={'X-CSRF-Token':login.json()['csrf']}
   page={'kind':'page','slug':'about','data':{'title':'About us','body':'ICRICH1:<h2>Our story</h2><script>bad()</script>'}}
   made=c.post('/api/admin/site/items',headers=h,json=page);assert made.status_code==200,made.text
-  id=made.json()['id'];assert c.get('/about').status_code==404
+  id=made.json()['id'];fallback=c.get('/about',follow_redirects=False)
+  assert fallback.status_code==307 and fallback.headers['location']=='/#about'
+  divisions=c.get('/divisions',follow_redirects=False)
+  assert divisions.status_code==307 and divisions.headers['location']=='/#disciplines'
   assert c.post('/api/admin/site/items/'+id+'/publish',headers={**h,'X-Content-Version':made.json()['updated_at']}).status_code==200
   result=c.get('/about');assert result.status_code==200 and '<h2>Our story</h2>' in result.text and 'bad()' not in result.text
   for kind,path in [('division','/divisions/ai'),('story','/stories/ai'),('announcement','/announcements/ai')]:

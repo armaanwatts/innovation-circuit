@@ -320,7 +320,12 @@ def canonical_people(s,section):
 @router.get('/pages/{slug}')
 def public_page(slug:str):return content_page('page',slug)
 @router.get('/about')
-def public_about():return content_page('page','about')
+def public_about():
+ try:return content_page('page','about')
+ except HTTPException as exc:
+  if exc.status_code!=404:raise
+  from fastapi.responses import RedirectResponse
+  return RedirectResponse('/#about',status_code=307)
 @router.get('/divisions/{slug}')
 def public_division(slug:str):return content_page('division',slug)
 @router.get('/stories/{slug}')
@@ -345,7 +350,12 @@ def content_page(kind,slug):
  return page(d['title'],body)
 
 @router.get('/divisions')
-def division_directory():return content_directory('division','Divisions','/divisions/')
+def division_directory():
+ with DB() as s:rows=public_items(s,'division')
+ if not rows:
+  from fastapi.responses import RedirectResponse
+  return RedirectResponse('/#disciplines',status_code=307)
+ return content_directory('division','Divisions','/divisions/')
 @router.get('/stories')
 def story_directory():return content_directory('story','Student stories','/stories/')
 @router.get('/announcements')
