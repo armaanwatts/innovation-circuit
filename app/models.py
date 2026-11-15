@@ -261,3 +261,18 @@ class PersonIdentity(Base):
  profile_id:Mapped[str]=mapped_column(String(36),ForeignKey('site_content.id'),primary_key=True)
  username:Mapped[str]=mapped_column(String(150),unique=True,index=True)
  account_id:Mapped[str|None]=mapped_column(String(36),ForeignKey('users.id'),unique=True,nullable=True)
+
+class StaffInvitation(Base):
+ __tablename__='staff_invitations'
+ id:Mapped[str]=mapped_column(String(36),primary_key=True)
+ email:Mapped[str]=mapped_column(String(254),index=True)
+ name:Mapped[str]=mapped_column(String(160))
+ role:Mapped[str]=mapped_column(String(80))
+ token_hash:Mapped[str]=mapped_column(String(128),unique=True,index=True)
+ created_by:Mapped[str]=mapped_column(String(36))
+ secret:Mapped[str]=mapped_column(String(64),default='')
+ attempts:Mapped[int]=mapped_column(Integer,default=0)
+ status:Mapped[str]=mapped_column(String(20),default='pending')
+ notification_id:Mapped[str]=mapped_column(String(36),default='')
+ created_at:Mapped[datetime]=mapped_column(DateTime(timezone=True),default=utc)
+ expires_at:Mapped[datetime]=mapped_column(DateTime(timezone=True))
