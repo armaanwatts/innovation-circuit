@@ -49,7 +49,7 @@ def content(value):
 
 def render(d):
  from .community import E,page,public_entries
- sections=[(key,label) for key,label in [('description','The story'),('problem','The challenge'),('solution','The solution'),('objectives','Objectives'),('features','What it does'),('achievements','Achievements'),('milestones','Progress'),('opportunities','What’s next')] if d.get(key)]
+ sections=[(key,label) for key,label in [('description','The story'),('problem','The challenge'),('solution','The solution'),('objectives','Objectives'),('features','What it does'),('achievements','Achievements'),('milestones','Progress'),('opportunities','What’s next')] if d.get(key) or key=='achievements' and d.get('project_achievements') or key=='milestones' and d.get('milestone_entries')]
  body='<div class="project-shell"><a class="project-back" href="/projects">← All projects</a><section class="project-hero"><div><div class="project-kickers"><span class="project-status">'+E(d.get('status') or 'Project')+'</span>'+('<span>'+E(d['division'])+'</span>' if d.get('division') else '')+'</div><h1>'+E(d['title'])+'</h1><p class="project-summary">'+E(d.get('summary',''))+'</p><div class="project-actions">'
  for key,label in [('url','Visit live project ↗'),('github','View source ↗')]:
   if d.get(key):body+='<a class="project-button '+('primary' if key=='url' else '')+'" href="'+E(d[key])+'" rel="noopener noreferrer" target="_blank">'+label+'</a>'
@@ -63,7 +63,15 @@ def render(d):
  if d.get('mentor'):body+='<div class="project-fact"><small>Faculty mentor</small><p>'+E(d['mentor'])+'</p></div>'
  body+='</aside><article class="project-story">'
  for key,label in sections:
-  body+='<section id="project-'+key+'" class="project-section '+('project-highlight' if key in ('problem','solution') else '')+'"><p class="eyebrow">'+E(label)+'</p><h2>'+E({'description':'How it came together','problem':'The challenge','solution':'Built to make a difference','objectives':'What we set out to do','features':'Inside the project','milestones':'From idea to reality','opportunities':'Where it goes next'}.get(key,label))+'</h2><div class="project-prose">'+content(d[key])+'</div></section>'
+  from .timelines import render as timeline,legacy_progress,legacy_achievements
+  records=d.get('project_achievements' if key=='achievements' else 'milestone_entries' if key=='milestones' else '_none',[])
+  if records:
+   section_body=timeline(records,key=='achievements')
+   if d.get(key):section_body+='<details class="timeline-notes"><summary>Additional notes</summary>'+content(d[key])+'</details>'
+  elif key=='milestones' and legacy_progress(d.get(key,'')):section_body=timeline(legacy_progress(d[key]))
+  elif key=='achievements':section_body=legacy_achievements(d.get(key,''))
+  else:section_body=content(d.get(key,''))
+  body+='<section id="project-'+key+'" class="project-section '+('project-highlight' if key in ('problem','solution') else '')+'"><p class="eyebrow">'+E(label)+'</p><h2>'+E({'description':'How it came together','problem':'The challenge','solution':'Built to make a difference','objectives':'What we set out to do','features':'Inside the project','milestones':'From idea to reality','opportunities':'Where it goes next'}.get(key,label))+'</h2><div class="project-prose">'+section_body+'</div></section>'
  if d.get('technologies'):
   body+='<section class="project-section"><p class="eyebrow">TOOLS & CAPABILITIES</p><h2>Behind the build</h2><div class="project-tags">'+''.join('<span>'+E(x.strip().lstrip('-• '))+'</span>' for x in d['technologies'].splitlines() if x.strip())+'</div></section>'
  if d.get('team_members') or d.get('contributors'):
@@ -92,5 +100,5 @@ def render(d):
  if d.get('events'):body+='<section class="project-section"><h2>Related events</h2><div class="project-tags">'+''.join('<a href="/events#/event/'+E(e['slug'])+'">'+E(e['title'])+' ↗</a>' for e in d['events'])+'</div></section>'
  body+='</article></div><a class="project-back project-bottom" href="/projects">← Explore more projects</a></div><dialog id="project-lightbox" aria-label="Project image viewer"><button type="button" aria-label="Close image viewer">×</button><img alt=""><p></p></dialog><script defer src="/site-assets/project-page.js?v=20261113-1"></script>'
  response=page(d['title'],body)
- response.body=response.body.replace(b'</head>',b'<link rel="stylesheet" href="/site-assets/project-page.css?v=20261113-1"></head>').replace(b'<body>',b'<body class="project-page">')
+ response.body=response.body.replace(b'</head>',b'<link rel="stylesheet" href="/site-assets/project-page.css?v=20261115-timeline"><link rel="stylesheet" href="/site-assets/timelines.css?v=20261115-1"></head>').replace(b'<body>',b'<body class="project-page">')
  response.headers['content-length']=str(len(response.body));return response

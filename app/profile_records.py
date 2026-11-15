@@ -29,6 +29,8 @@ def clean_records(s,data):
     if project.id in {p['project_id'] for p in rows}:raise HTTPException(422,'This project is already linked')
     row['project_id']=project.id
    else:
+    from .timelines import clean_date
+    row['date']=clean_date(value.get('date',''))
     if not row['title']:raise HTTPException(422,'Add an achievement title')
     links=value.get('links',[]);videos=value.get('video_urls',[])
     if not isinstance(links,list) or len(links)>10 or not isinstance(videos,list) or len(videos)>6:raise HTTPException(422,'Too many evidence links')
@@ -72,8 +74,10 @@ def render_records(data,projects):
   body+='</div></section>'
  if data.get('achievement_entries'):
   body+='<section class="text"><h2>Achievements</h2><div class="profile-records">'
-  for entry in data['achievement_entries']:
-   body+='<article class="profile-record"><h3>'+E(entry['title'])+'</h3><div>'+render_story(entry.get('description',''))+'</div>'
+  from .timelines import ordered,label
+  body=body.removesuffix('<div class="profile-records">')+'<div class="profile-records profile-achievement-timeline">'
+  for entry in ordered(data['achievement_entries'],True):
+   body+='<article class="profile-record">'+('<time datetime="'+E(entry['date'])+'">'+E(label(entry['date']))+'</time>' if entry.get('date') else '')+'<h3>'+E(entry['title'])+'</h3><div>'+render_story(entry.get('description',''))+'</div>'
    url=entry.get('image_url')
    if url:body+='<a href="'+E(url)+'" target="_blank" rel="noopener"><img class="achievement-photo" loading="lazy" src="'+E(url)+'" alt="'+E(entry['title'])+'"></a>'
    for url in entry.get('video_urls',[]):

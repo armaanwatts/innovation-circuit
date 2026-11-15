@@ -80,6 +80,9 @@ def clean(s,kind,d):
    exists=s.scalar(select(Event.id).where(Event.slug==slug)) if target_kind=='event' else s.scalar(select(SiteContent.id).where(SiteContent.kind==target_kind,SiteContent.slug==slug))
    if not exists:raise HTTPException(422,'Assigned page does not exist')
   out['targets']=targets
+ if kind=='project':
+  from .timelines import clean_entries
+  for key in ('project_achievements','milestone_entries'):out[key]=clean_entries(d.get(key,[]))
  if kind=='project':out['image_url']=secure_url(out.get('image_url',''),True)
  if out.get('public_email'):
   from pydantic import TypeAdapter,EmailStr
@@ -328,22 +331,8 @@ def person_page(slug:str):
   raise HTTPException(404,'Profile not found')
  return render_person(rows[0])
 def render_person(d):
- body='<a href="/people">← All people</a><p>'+E(d.get('state') or 'active')+'</p><section class="profile">'+('<img class="portrait" src="'+E(d['image_url'])+'" alt="'+E(d['name'])+'">' if d['image_url'] else '')+'<div><p class="eyebrow">'+E(d.get('category','Community'))+'</p><h1>'+E(d['name'])+'</h1><p>'+E(d.get('position',''))+'</p><p>'+E(d.get('degree',''))+'</p><p>'+E(d.get('division',''))+'</p></div></section>'
- body+='<p class="eyebrow">@'+E(d.get('username',d['slug']))+'</p>'
- body+='<p>'+E(d.get('summary',''))+'</p><p>'+E(d.get('department',''))+'</p>'+''.join('<span class="role-badge">'+E(x)+'</span> ' for x in d.get('roles',[]))
- from .profile_records import render_records
- public_projects=public_entries(kind='project')
- for key,label in [('bio','About'),('skills','Skills & interests'),('projects','Project notes' if d.get('project_entries') else 'Projects'),('achievements','Achievement notes' if d.get('achievement_entries') else 'Achievements'),('experience','Experience')]:
-  if key=='projects':body+=render_records(d,public_projects)
-  if render_story(d.get(key,'')):body+='<section class="text"><h2>'+label+'</h2><div class="profile-prose">'+render_story(d[key])+'</div></section>'
- body+='<div class="links">'+''.join('<a rel="noopener noreferrer" href="'+E(d[k])+'">'+label+' ↗</a>' for k,label in [('linkedin','LinkedIn'),('portfolio','Portfolio'),('github','GitHub')] if d.get(k))+('</div>')
- if d.get('public_email'):body+='<p><a href="mailto:'+E(d['public_email'])+'">'+E(d['public_email'])+'</a></p>'
- if d['events']:body+='<h2>Events</h2>'+''.join('<p><a href="/events#/event/'+E(x['slug'])+'">'+E(x['title'])+'</a></p>' for x in d['events'])
- gallery=public_entries(kind='gallery',target='person:'+d['slug'])
- if gallery:body+='<h2>Gallery</h2><div class="grid">'+''.join(card(x) for x in gallery)+'</div>'
- projects=[x for x in public_projects if (d['id'] in x.get('team_ids',[]) or d['slug'] in x.get('team',[])) and x['id'] not in {a['project_id'] for a in d.get('project_entries',[])}]
- if projects:body+='<section class="profile-projects"><h2>Project contributions</h2><div class="profile-project-list">'+''.join('<a class="profile-project-card" href="'+E(x['page_url'])+'">'+('<img loading="lazy" src="'+E(x['image_url'])+'" alt="'+E(x['title'])+'">' if x.get('image_url') else '<span class="profile-project-initial" aria-hidden="true">✳</span>')+'<div><small>'+E(x.get('status','Project'))+'</small><h3>'+E(x['title'])+'</h3><p>'+E(x.get('summary') or x.get('description_excerpt',''))+'</p><span>Explore project ↗</span></div></a>' for x in projects)+'</div></section>'
- return page(d['name'],body)
+ from .profile_pages import render
+ return render(d)
 @router.get('/gallery',response_class=HTMLResponse)
 def gallery_page(event:str='',category:str=''):
  from .gallery_feed import feed,tile

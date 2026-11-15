@@ -1,0 +1,51 @@
+"""Public member profiles reuse approved content and established media permissions."""
+import re
+from .richtext import story_plaintext
+
+def render(d):
+ from .community import E,page,public_entries,card
+ from .profile_records import render_records
+ from .project_pages import content
+ public_projects=public_entries(kind='project');sections=[]
+ if d.get('bio'):sections.append(('about','About',content(d['bio'])))
+ if d.get('skills'):
+  skills=[x.strip() for x in re.split(r'[,;\n]',story_plaintext(d['skills'])) if x.strip()]
+  sections.append(('skills','Skills & interests','<div class="person-skill-tags">'+''.join('<span>'+E(x)+'</span>' for x in skills)+'</div>'))
+ project_body=render_records({**d,'achievement_entries':[]},public_projects)
+ if d.get('projects'):project_body+='<div class="profile-prose">'+content(d['projects'])+'</div>'
+ linked={x.get('project_id') for x in d.get('project_entries',[])}
+ contributions=[p for p in public_projects if (d.get('id') in p.get('team_ids',[]) or d['slug'] in p.get('team',[])) and p['id'] not in linked]
+ if contributions:
+  project_body+='<div class="profile-project-list">'+''.join('<a class="profile-project-card" href="'+E(p['page_url'])+'">'+('<img loading="lazy" src="'+E(p['image_url'])+'" alt="'+E(p['title'])+'">' if p.get('image_url') else '<span class="profile-project-initial" aria-hidden="true">✳</span>')+'<div><small>'+E(p.get('status','Project'))+'</small><h3>'+E(p['title'])+'</h3><p>'+E(p.get('summary') or p.get('description_excerpt',''))+'</p><span>Explore project ↗</span></div></a>' for p in contributions)+'</div>'
+ if project_body:sections.append(('projects','Projects & contributions',project_body))
+ achievements=render_records({**d,'project_entries':[]},public_projects)
+ if d.get('achievements'):
+  from .timelines import legacy_achievements
+  achievements+=('<details class="timeline-notes"><summary>Additional achievement notes</summary>'+legacy_achievements(d['achievements'])+'</details>' if d.get('achievement_entries') else legacy_achievements(d['achievements']))
+ if achievements:sections.append(('achievements','Achievements',achievements))
+ if d.get('experience'):sections.append(('experience','Experience',content(d['experience'])))
+ if d.get('events'):sections.append(('events','Events & activities','<div class="profile-event-links">'+''.join('<a href="/events#/event/'+E(x['slug'])+'">'+E(x['title'])+' <span>View event ↗</span></a>' for x in d['events'])+'</div>'))
+ gallery=public_entries(kind='gallery',target='person:'+d['slug'])
+ if gallery:sections.append(('gallery','Gallery','<div class="grid">'+''.join(card(x) for x in gallery)+'</div>'))
+ body='<div class="person-shell"><a class="person-back" href="/people">← All people</a><section class="person-hero">'
+ if d.get('image_url'):body+='<img class="person-photo" src="'+E(d['image_url'])+'" alt="Portrait of '+E(d['name'])+'" fetchpriority="high">'
+ else:body+='<div class="person-initials" aria-hidden="true">'+E(''.join(x[0] for x in d['name'].split()[:2]))+'</div>'
+ body+='<div class="person-intro"><p class="eyebrow">'+E((d.get('category') or 'Community').replace('-',' ').title())+'</p><h1>'+E(d['name'])+'</h1><p class="person-handle">@'+E(d.get('username') or d['slug'])+'</p>'
+ if d.get('position'):body+='<p class="person-position">'+E(d['position'])+'</p>'
+ if d.get('degree'):body+='<p class="person-degree">'+E(d['degree'])+'</p>'
+ if d.get('summary'):body+='<p class="person-summary">'+E(d['summary'])+'</p>'
+ if d.get('roles'):body+='<div class="person-roles">'+''.join('<span>'+E(x)+'</span>' for x in d['roles'])+'</div>'
+ contacts=''.join('<a href="'+E(d[key])+'" target="_blank" rel="noopener noreferrer">'+label+' ↗</a>' for key,label in [('linkedin','LinkedIn'),('github','GitHub'),('portfolio','Portfolio')] if d.get(key))
+ if d.get('public_email'):contacts+='<a href="mailto:'+E(d['public_email'])+'">Contact by email ↗</a>'
+ if contacts:body+='<div class="person-contact-links">'+contacts+'</div>'
+ if d.get('state')=='former':body+='<span class="person-former">Former member</span>'
+ body+='</div></section><div class="person-layout"><aside class="person-sidebar"><p class="eyebrow">ON THIS PROFILE</p><nav aria-label="Profile sections">'+''.join('<a href="#person-'+key+'">'+label+'</a>' for key,label,_ in sections)+'</nav>'
+ for key,label in [('division','Division'),('department','Academic department')]:
+  if d.get(key):body+='<div class="person-fact"><small>'+label+'</small><p>'+E(d[key])+'</p></div>'
+ body+='</aside><div class="person-content">'
+ for key,label,markup in sections:
+  # Structured record headings are supplied by this page, avoiding duplicates.
+  markup=markup.replace('<section class="text"><h2>Projects</h2>','<section class="profile-structured">').replace('<section class="text"><h2>Achievements</h2>','<section class="profile-structured">')
+  body+='<section id="person-'+key+'" class="person-section"><h2>'+label+'</h2><div class="person-section-body">'+markup+'</div></section>'
+ body+='</div></div></div>'
+ response=page(d['name'],body);response.body=response.body.replace(b'</head>',b'<link rel="stylesheet" href="/site-assets/timelines.css?v=20261115-1"><link rel="stylesheet" href="/site-assets/profile-page.css?v=20261115-1"></head>').replace(b'<body>',b'<body class="person-page">');response.headers['content-length']=str(len(response.body));return response
