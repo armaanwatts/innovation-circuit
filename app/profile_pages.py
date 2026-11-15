@@ -28,7 +28,7 @@ def experience_cards(value):
   elif entries:entries[-1][1]+=block[0]
   else:return '<div class="experience-prose">'+markup+'</div>'
  if not entries:return '<div class="experience-prose">'+markup+'</div>'
- result='<div class="person-experience-list">'
+ result='<p class="experience-scroll-hint">Scroll sideways to explore experience <span aria-hidden="true">↔</span></p><div class="person-experience-list" tabindex="0" role="region" aria-label="Experience cards, scroll horizontally">'
  for title,description in entries:
   role,separator,meta=title.partition('|')
   role,dash,organization=role.strip().partition(' — ')
@@ -85,4 +85,4 @@ def render(d):
   markup=markup.replace('<section class="text"><h2>Projects</h2>','<section class="profile-structured">').replace('<section class="text"><h2>Achievements</h2>','<section class="profile-structured">')
   body+='<section id="person-'+key+'" class="person-section"><h2>'+label+'</h2><div class="person-section-body">'+markup+'</div></section>'
  body+='</div></div></div>'
- response=page(d['name'],body);response.body=response.body.replace(b'</head>',b'<link rel="stylesheet" href="/site-assets/timelines.css?v=20261115-1"><link rel="stylesheet" href="/site-assets/profile-page.css?v=20261115-experience"></head>').replace(b'<body>',b'<body class="person-page">');response.headers['content-length']=str(len(response.body));return response
+ response=page(d['name'],body);response.body=response.body.replace(b'</head>',b'<link rel="stylesheet" href="/site-assets/timelines.css?v=20261115-1"><link rel="stylesheet" href="/site-assets/profile-page.css?v=20261115-horizontal"></head>').replace(b'<body>',b'<body class="person-page">');response.headers['content-length']=str(len(response.body));return response
