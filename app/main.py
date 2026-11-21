@@ -49,6 +49,8 @@ from .staff_invitations import router as staff_invitations_router
 app.include_router(staff_invitations_router)
 from .registration_records import router as registration_records_router
 app.include_router(registration_records_router)
+from .late_registration import router as late_registration_router
+app.include_router(late_registration_router)
 app.include_router(finance_router)
 from .expenses import router as expense_router
 app.include_router(expense_router)

@@ -379,7 +379,7 @@ def list_admin_events(req:Request,include_removed:bool=False):
   es=s.scalars(select(Event).order_by(Event.created_at.desc())).all()
   result=[]
   for e in es:
-   allowed={c:any(permitted(s,u.id,c,k,v) for k,v in [('society','*'),('division',e.division),('event',e.slug)]) for c in ('events.edit','events.publish','events.archive','events.delete','registrations.view','registrations.export','checkin.access','certificates.draft','certificates.issue','finance.view','invitations.manage')}
+   allowed={c:any(permitted(s,u.id,c,k,v) for k,v in [('society','*'),('division',e.division),('event',e.slug)]) for c in ('events.edit','events.publish','events.archive','events.delete','registrations.view','registrations.export','registrations.manage','checkin.access','certificates.draft','certificates.issue','finance.view','invitations.manage')}
    # Removed events are visible only when explicitly requested by a member allowed to restore them.
    if e.status=='deleted' and (not include_removed or not allowed['events.delete']):continue
    if any(allowed.values()):
